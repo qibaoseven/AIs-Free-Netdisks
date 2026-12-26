@@ -1,0 +1,7 @@
+total 19M
+-rw-r--r-- 1 runner runner  32K Dec 26 16:45 build.log.gz
+-rw-r--r-- 1 runner runner    0 Dec 26 16:45 listing.txt
+-rw-r--r-- 1 runner runner 5.6K Dec 26 16:45 scipy-verify.txt
+-rw-r--r-- 1 runner runner  19M Dec 26 16:45 scipy.tar.gz
+-rw-r--r-- 1 runner runner    5 Dec 26 16:45 status.txt
+-rw-r--r-- 1 runner runner  72K Dec 26 16:45 tail.txt
