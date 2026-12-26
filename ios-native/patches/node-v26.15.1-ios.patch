@@ -106,3 +106,32 @@
  
    // [prototype_validity_cell]: Cell containing the validity bit for prototype
    // chains or Tagged<Smi>(0) if uninitialized.
+--- a/deps/uv/uv.gyp
++++ b/deps/uv/uv.gyp
+@@ -269,7 +269,7 @@
+             '-fno-strict-aliasing',
+           ],
+         }],
+-        [ 'OS in "mac ios"', {
++        [ 'OS=="mac" or (OS=="ios" and _toolset=="target")', {
+           'sources': [
+             '<@(uv_sources_apple)',
+           ],
+@@ -278,7 +278,7 @@
+             '_DARWIN_UNLIMITED_SELECT=1',
+           ]
+         }],
+-        [ 'OS=="linux" or OS=="openharmony"', {
++        [ 'OS=="linux" or OS=="openharmony" or (OS=="ios" and _toolset=="host" and host_os=="linux")', {
+           'defines': [ '_GNU_SOURCE' ],
+           'sources': [
+             '<@(uv_sources_linux)',
+@@ -391,7 +391,7 @@
+             'src/unix/bsd-proctitle.c'
+           ],
+         }],
+-        [ 'OS in "ios mac freebsd dragonflybsd openbsd netbsd".split()', {
++        [ 'OS in "mac freebsd dragonflybsd openbsd netbsd".split() or (OS=="ios" and _toolset=="target")', {
+           'sources': [
+             '<@(uv_sources_bsd_common)',
+           ],
