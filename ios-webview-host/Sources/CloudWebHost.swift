@@ -89,6 +89,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     private let coverWindow: UIWindow
     private var coverLabel: UILabel?
     private var pip: PipBroadcaster!
+    private let keepAlive = BackgroundKeepAlive()
     private let windowScene: UIWindowScene
     private var popupWindows: [(window: UIWindow, webView: WKWebView)] = []
 
@@ -196,6 +197,8 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         if config.pipKeepAlive {
             pip.enable(autoStart: config.pipAutoStart)
         }
+        // 无声音频 + 粗定位保活（与画中画独立，可叠加）
+        keepAlive.start(config: config)
         beginIdleWatch()
     }
 
@@ -239,6 +242,10 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     func applicationDidBecomeActive() {
         if currentWindowMode == "stealth" {
             _ = setWindowMode("stealth")
+        }
+        // 回到前台时兜底：静音播放若被系统中断过，重新拉起来
+        if config.silentAudioKeepAlive && !keepAlive.silentAudioPlaying {
+            keepAlive.start(config: config)
         }
     }
 
@@ -394,6 +401,10 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
             "pipActive": pip.isActive,
             "pipFeeding": pip.isFeeding,
             "pipPossible": pip.status()["possible"] ?? false,
+            "silentAudioKeepAlive": keepAlive.silentAudioPlaying,
+            "locationKeepAlive": keepAlive.locationUpdatesRunning,
+            "locationAuth": keepAlive.status()["locationAuth"] ?? "unknown",
+            "keepAliveInfo": keepAlive.status(),
         ]
     }
 
@@ -755,6 +766,24 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         }
     }
 
+    // MARK: - Background keep-alive（无声音频 / 粗定位）
+
+    @discardableResult
+    func startKeepAlive() -> [String: Any] {
+        keepAlive.start(config: config)
+        return keepAlive.status()
+    }
+
+    @discardableResult
+    func stopKeepAlive() -> [String: Any] {
+        keepAlive.stop()
+        return keepAlive.status()
+    }
+
+    func keepAliveStatus() -> [String: Any] {
+        return keepAlive.status()
+    }
+
     // MARK: - Picture in Picture（保活 + 实时进度）
 
     @discardableResult
@@ -850,6 +879,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         isQuitting = true
         idleTimer?.invalidate()
         pip.shutdown()
+        keepAlive.stop()
         closeAllPopups()
 
         Task { @MainActor in

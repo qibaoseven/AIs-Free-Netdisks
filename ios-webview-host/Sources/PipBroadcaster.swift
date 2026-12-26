@@ -89,7 +89,7 @@ final class PipBroadcaster: NSObject, AVPictureInPictureControllerDelegate, AVPi
     private func activateAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .moviePlayback, options: [])
+            try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
             try session.setActive(true, options: [])
         } catch {
             NSLog("[m7a-ios-pip] audio session error: %@", String(describing: error))

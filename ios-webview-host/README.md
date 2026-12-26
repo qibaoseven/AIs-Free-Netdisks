@@ -19,6 +19,7 @@ ios-webview-host/
 │   ├── HostConfig.swift        # Documents/m7a-host-config.json 读写；session 文件
 │   ├── CloudWebHost.swift      # 从 MacWebCloudHost 移植的 WKWebView 宿主（核心）
 │   ├── PipBroadcaster.swift    # 画中画：AVSampleBufferDisplayLayer 内容源，喂实时进度帧 + 后台保活
+│   ├── BackgroundKeepAlive.swift # 无声音频循环 + 3 公里级粗定位持续上报（两条独立的后台保活通道）
 │   └── LocalControlServer.swift# 从 macOS 版原样移植的回环 HTTP 服务
 └── Resources/
     └── webkit_bridge.js        # 直接复制自 assets/cloud/webkit_bridge.js，未改动
@@ -70,6 +71,10 @@ Xcode → New Project → iOS → App（Interface 选 Storyboard 也行，随后
 | `pipAutoStart` | `true` | 即将切后台时自动拉起画中画 |
 | `pipInterval` | `1.0` | 画中画喂帧间隔（秒，最小 0.3） |
 | `pipQuality` | `0.6` | 画中画截图 JPEG 质量 |
+| `silentAudioKeepAlive` | `true` | 循环播放内存生成的静音 WAV（`.playback` + `.mixWithOthers`，不打断用户音乐）；需 `UIBackgroundModes: audio` |
+| `locationKeepAlive` | `true` | 粗定位持续 `startUpdatingLocation` 保活；首次启动会弹定位权限，选「使用 App 时允许」后会自动请求「始终允许」 |
+| `locationAccuracyMeters` | `3000` | 粗定位精度（米），默认 3 公里级 `kCLLocationAccuracyThreeKilometers`，不会拿高精度定位 |
+| `locationIndicator` | `false` | 后台定位时是否显示状态栏箭头/蓝色胶囊（"始终允许"权限下可隐藏；仅"使用期间"权限时系统仍可能显示） |
 
 改完配置是把 App 划掉重启（不是重装）。运行中的端口、token 还会写到 `m7a-host-session.json`，内容与 macOS 版字段兼容并多一个 `"platform": "ios"`。
 
@@ -96,10 +101,16 @@ Xcode → New Project → iOS → App（Interface 选 Storyboard 也行，随后
 所以 **PiP 小窗里显示的就是“清日常”的实时进度**。只要 PiP 处于激活状态、`UIBackgroundModes` 含 `audio`、`AVAudioSession` 处于活跃的 `.playback` 会话
 （另外还循环播放一段内存里生成的 1 秒静音 WAV 作为保险），进程在切后台 / 锁屏后会继续存活，WKWebView 的定时器和抓帧也能继续跑。
 
+**无声音频 + 粗定位保活（`silentAudioKeepAlive` / `locationKeepAlive`，`BackgroundKeepAlive.swift`）**：
+- 无声音频：App 启动就起一个 `AVAudioPlayer` 循环播放内存生成的 1 秒静音 WAV，`AVAudioSession` 用 `.playback` + `.mixWithOthers`（不抢用户正在放的音乐），并监听 `interruptionNotification` 被电话等打断后自动恢复。对应 `UIBackgroundModes: audio`。
+- 粗定位：`CLLocationManager` 设 `desiredAccuracy = kCLLocationAccuracyThreeKilometers`、`distanceFilter = kCLDistanceFilterNone`、`pausesLocationUpdatesAutomatically = false`、`allowsBackgroundLocationUpdates = true`（只有在 Info.plist 声明了 `UIBackgroundModes: location` 时才设，否则会抛异常）。首次启动弹「使用 App 时允许」，同意后自动再请求「始终允许」；`/status` 里的 `keepAliveInfo` 只暴露授权状态、精度和最近更新时间，**不返回坐标**。对应 Info.plist 的两个定位用途描述（project.yml 已写）。
+- `/keepalive` 接口：`{"action":"status"|"start"|"stop"}`，可单独查看/开关这两条通道。
+- 三条保活通道（画中画 / 静音音频 / 粗定位）彼此独立，可以任意叠加；静音音频和粗定位在 App 启动后立即生效，不依赖画中画。
+
 **仍然要说清楚的边界**：
-- 画中画不是“免费的后台”：用户手动关掉 PiP 小窗、或 App 被系统回收，保活就结束；PiP 期间屏幕上会有系统的小窗 UI，用户是看得见的（这也正好用来显示进度）。
-- iOS 没有 macOS 那种无条件的后台常驻，别指望锁屏一整夜还稳；进入后台仍可能被系统降频/回收 WebContent 进程，宿主会记 `webContentCrashCount`，需要的话用 `/reload` 或回到前台处理。
-- 静音音频 + 画中画属于系统允许的正规 `audio` 后台能力，不需要越狱；但 App Store 审核大概率会问用途，自签自用无碍。
+- 画中画不是“免费的后台”：用户手动关掉 PiP 小窗、或 App 被系统回收，这条通道就结束；PiP 期间屏幕上会有系统的小窗 UI，用户是看得见的（这也正好用来显示进度）。
+- 定位保活依赖用户授权「始终允许」；如果只给「使用期间」，锁屏/切后台后能否续命要看系统策略，且状态栏通常会出现定位指示（`locationIndicator: true` 可明确显示）。拒绝定位时这条通道自动失效，不影响其它两条。
+- 静音音频 / 画中画 / 后台定位都是系统提供的正规后台能力，不需要越狱；但 App Store 审核会关注用途（定位尤其敏感），自签自用无碍。长期锁屏挂机仍可能被系统降频/回收 WebContent，宿主记 `webContentCrashCount`，必要时 `/reload`。
 
 ## 怎么让原来的 Python 控制器连上来
 
@@ -131,6 +142,9 @@ img, headers, err = host.request_binary("/capture", {"crop": [0, 0, 1, 1], "form
 host.request_json("/pip", {"action": "status"})   # supported/possible/active/feeding/lastError
 host.request_json("/pip", {"action": "start"})    # 手动拉起画中画（App 在前台时调用最稳）
 host.request_json("/pip", {"action": "stop"})
+
+host.request_json("/keepalive", {"action": "status"})  # 静音音频/粗定位是否在跑、定位授权、最近更新年龄
+host.request_json("/keepalive", {"action": "stop"})    # 停掉静音音频与定位（画中画不受影响）
 ```
 
 要让 `WebKitCloudSession` 整套直接用，只需把 `module/game/cloud_webkit.py` 里的 `_spawn_host()` 换成“读 token → `WebKitHostClient(port=18377, token=...)` → `/status` 握手 → `/adopt`”，并在 `is_webkit_supported_platform()` 里放行 iOS attach 模式（Python 仍跑在 Mac 上，`darwin` 判断本来就是通过的，所以实际上只要跳过 `_spawn_host` 里找可执行文件那一段）。
@@ -146,4 +160,5 @@ Linux 容器里没有 Xcode，**这份代码没有编译和上机跑过**，下�
 5. **`evaluateJavaScript(_:in: frameInfo, in: .page)` 能否拿到登录 iframe**：依赖 `LOGIN_IFRAME_REGISTER_SCRIPT` 在子 frame 里 post 到 `m7loginFrame` 并带上 `message.frameInfo`，与 macOS 相同，实机用 `/status` 的 `hasLoginFrame` 验证。
 6. **登录/风控**：登录态可以通过 visible 模式手动扫码获得、写入持久 store；stealth 下若触发网页自己弹的登录/验证，用 visible 模式处理。云·星穹铁道游戏层不校验 `isTrusted` 是 macOS/Android 两端生产验证过的，但登录页、验证码不在这个结论范围内。
 7. **画中画保活**：先 `/pip {"action":"status"}` 看 `supported=true`、`possible` 是否变 true；再点按钮（或 `{"action":"start"}`）看 PiP 小窗是否出现实时画面；然后按 Home/锁屏，等 30 秒后再看 `/status` 的 `pipActive`、日志和画面是否还在走。常见失败原因：`isPictureInPicturePossible` 为 false（图层还没出帧 → 等 1-2 个喂帧周期）、没在 App 活跃时调用 start、Info.plist 缺 `UIBackgroundModes: audio`（project.yml 已加，手工建工程要自己补）。
-8. **调试手段**：`webView.isInspectable = true` 已打开；Mac 用 Safari → 开发 → 你的 iPhone → 选中该 WKWebView 可直接在控制台看 `document.visibilityState`、`video.paused`、`performance` 等。
+8. **无声音频 + 粗定位保活**：启动后先允许定位（选「使用 App 时允许」→ 随后「始终允许」）；`/keepalive {"action":"status"}` 应看到 `silentAudioPlaying=true`、`locationUpdatesRunning=true`、`locationAuth="always"`，且每几秒 `lastLocationAge` 重置。然后切后台/锁屏 1-2 分钟，再回来查 `/status` 的 `keepAliveInfo` 与 `lastLocationAge`——如果还在更新说明两条通道生效。若 `locationAuth="notDetermined"`，检查 Info.plist 的两个定位描述和 `UIBackgroundModes: location`。
+9. **调试手段**：`webView.isInspectable = true` 已打开；Mac 用 Safari → 开发 → 你的 iPhone → 选中该 WKWebView 可直接在控制台看 `document.visibilityState`、`video.paused`、`performance` 等。

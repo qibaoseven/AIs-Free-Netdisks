@@ -35,6 +35,9 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UIBackgroundModes:
           - audio
+          - location
+        NSLocationWhenInUseUsageDescription: "仅用于粗定位保活后台运行，不记录也不上传位置"
+        NSLocationAlwaysAndWhenInUseUsageDescription: "用于在切到后台时继续进行自动化（仅 3 公里级粗定位保活）"
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

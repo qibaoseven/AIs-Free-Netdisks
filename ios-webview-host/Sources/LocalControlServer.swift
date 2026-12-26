@@ -252,6 +252,17 @@ final class LocalControlServer: @unchecked Sendable {
             let script = (body["script"] as? String) ?? "null"
             return .json(await host.evalLoginFrame(script))
 
+        case "/keepalive":
+            let action = (body["action"] as? String) ?? "status"
+            switch action {
+            case "start":
+                return .json(host.startKeepAlive())
+            case "stop":
+                return .json(host.stopKeepAlive())
+            default:
+                return .json(host.keepAliveStatus())
+            }
+
         case "/pip":
             let action = (body["action"] as? String) ?? "status"
             switch action {

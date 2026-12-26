@@ -23,6 +23,10 @@ struct HostConfig {
     var pipAutoStart: Bool = true       // App 即将切后台时自动拉起画中画
     var pipInterval: Double = 1.0       // 画中画喂帧间隔（秒）
     var pipQuality: Double = 0.6        // 画中画截图 JPEG 质量
+    var silentAudioKeepAlive: Bool = true   // 循环播放静音音频保活（UIBackgroundModes: audio）
+    var locationKeepAlive: Bool = true      // 粗定位持续上报保活（UIBackgroundModes: location + 位置权限）
+    var locationAccuracyMeters: Double = 3000 // 粗定位精度（米）：<=10 十米级 / <=100 百米级 / <=1000 公里级 / 更大 3 公里级
+    var locationIndicator: Bool = false     // true 时后台定位会显示状态栏箭头/蓝色胶囊（Always 权限下可关）
 
     static var documentsDir: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -64,6 +68,10 @@ struct HostConfig {
             if let v = obj["pipAutoStart"] as? Bool { cfg.pipAutoStart = v }
             if let v = obj["pipInterval"] as? NSNumber { cfg.pipInterval = v.doubleValue }
             if let v = obj["pipQuality"] as? NSNumber { cfg.pipQuality = v.doubleValue }
+            if let v = obj["silentAudioKeepAlive"] as? Bool { cfg.silentAudioKeepAlive = v }
+            if let v = obj["locationKeepAlive"] as? Bool { cfg.locationKeepAlive = v }
+            if let v = obj["locationAccuracyMeters"] as? NSNumber { cfg.locationAccuracyMeters = v.doubleValue }
+            if let v = obj["locationIndicator"] as? Bool { cfg.locationIndicator = v }
         }
 
         var changed = false
@@ -80,6 +88,7 @@ struct HostConfig {
         if cfg.stealthHeight < 240 { cfg.stealthHeight = 720 }
         if cfg.pipInterval < 0.3 { cfg.pipInterval = 0.3 }
         if cfg.pipQuality < 0.2 || cfg.pipQuality > 1.0 { cfg.pipQuality = 0.6 }
+        if cfg.locationAccuracyMeters < 10 { cfg.locationAccuracyMeters = 10 }
         if changed || !FileManager.default.fileExists(atPath: configFileURL.path) {
             cfg.save()
         }
@@ -107,6 +116,10 @@ struct HostConfig {
             "pipAutoStart": pipAutoStart,
             "pipInterval": pipInterval,
             "pipQuality": pipQuality,
+            "silentAudioKeepAlive": silentAudioKeepAlive,
+            "locationKeepAlive": locationKeepAlive,
+            "locationAccuracyMeters": locationAccuracyMeters,
+            "locationIndicator": locationIndicator,
         ]
         do {
             try FileManager.default.createDirectory(at: HostConfig.documentsDir, withIntermediateDirectories: true)
