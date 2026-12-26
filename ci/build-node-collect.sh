@@ -18,7 +18,7 @@ fi
 
 export CC="$IOROOT/toolchain/ios-clang24"
 export CXX="$IOROOT/toolchain/ios-clang++24"
-export CC_target="$CC" CXX_target="$CXX" CC_host=/usr/bin/cc CXX_host=/usr/bin/c++
+export CC_target="$CC" CXX_target="$CXX" CC_host="$ROOT/ci/host-cc-group.sh" CXX_host="$ROOT/ci/host-cxx-group.sh"
 export AR="$IOROOT/toolchain/ios-ar" RANLIB="$IOROOT/toolchain/ios-ranlib" LD="$CC"
 export IPHONEOS_DEPLOYMENT_TARGET=17.0
 export GYP_DEFINES="target_arch=arm64 host_arch=x64 host_os=linux target_os=ios v8_enable_turbofan=0 v8_enable_maglev=0 v8_enable_sparkplug=0 v8_enable_webassembly=0 v8_enable_lite_mode=1"
