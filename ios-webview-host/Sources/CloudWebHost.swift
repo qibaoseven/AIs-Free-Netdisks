@@ -1,0 +1,766 @@
+import UIKit
+import WebKit
+import QuartzCore
+
+// 从 tools/macos/webview_host/main.swift 移植的 iOS 版 WKWebView 宿主。
+// 对外暴露与 macOS 宿主完全相同的 127.0.0.1 带令牌 HTTP 控制接口，
+// 页面内注入同一份 assets/cloud/webkit_bridge.js，因此 Python 侧的点击/抓帧/校验逻辑可以原样复用。
+
+private let HOST_VERSION = "1.0.0-ios"
+let DEFAULT_CLOUD_URL = "https://sr.mihoyo.com/cloud/"
+private let DEFAULT_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15"
+let MAX_HTTP_BODY_BYTES = 4 * 1024 * 1024
+
+// MARK: - 登录 iframe 注册脚本（只注入子 frame，与 macOS 版一致）
+
+private let LOGIN_IFRAME_REGISTER_SCRIPT = """
+(function () {
+  'use strict';
+  if (window === window.top) return;
+  try {
+    var host = (location && location.hostname) ? location.hostname.toLowerCase() : '';
+    if (!host || (host.indexOf('mihoyo.com') === -1 && host.indexOf('hoyoverse.com') === -1)) return;
+  } catch (_) {
+    return;
+  }
+  function notifyHost() {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.m7loginFrame) {
+        window.webkit.messageHandlers.m7loginFrame.postMessage({
+          href: String(location.href || ''),
+          hasQrBtn: !!document.querySelector('div.qr-login-btn'),
+          hasQrImg: !!document.querySelector('img.qr-loaded')
+        });
+      }
+    } catch (_) {}
+  }
+  notifyHost();
+  document.addEventListener('DOMContentLoaded', notifyHost);
+  window.addEventListener('load', notifyHost);
+})();
+"""
+
+// MARK: - HTTP Response Type
+
+enum HTTPResponsePayload: Sendable {
+    case binary(data: Data, contentType: String, headers: [String: String])
+    case error(status: Int, statusText: String, message: String)
+
+    static func json(_ obj: [String: Any]) -> HTTPResponsePayload {
+        let data = (try? JSONSerialization.data(withJSONObject: obj, options: [])) ?? Data("{\"ok\":false}".utf8)
+        return .binary(data: data, contentType: "application/json", headers: [:])
+    }
+}
+
+// MARK: - Captured Frame Record
+
+private struct CapturedFrame {
+    let data: Data
+    let format: String
+    let width: Int
+    let height: Int
+    let sourceWidth: Int
+    let sourceHeight: Int
+    let rvfcFrames: Int
+}
+
+// MARK: - 承载 WKWebView 的极简控制器
+
+final class HostRootViewController: UIViewController {
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+    }
+}
+
+// MARK: - iOS WKWebView Host Controller
+
+@MainActor
+final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+    let config: HostConfig
+    let window: UIWindow
+    let webView: WKWebView
+
+    private let rootVC = HostRootViewController()
+    private let windowScene: UIWindowScene
+    private var popupWindows: [(window: UIWindow, webView: WKWebView)] = []
+
+    private var currentWindowMode: String = "stealth"
+    private var navCommitSeq = 0
+    private var navFinishSeq = 0
+    private var navErrorSeq = 0
+    private var lastNavError = ""
+    private var lastLoadedURL = ""
+    private var startedAt = Int(Date().timeIntervalSince1970)
+    private var loginFrameInfo: WKFrameInfo?
+    private var pendingFrameContinuations: [String: CheckedContinuation<CapturedFrame, Error>] = [:]
+    private var isQuitting = false
+    private(set) var boundPort: UInt16 = 0
+    private var lastControlActivity = CACurrentMediaTime()
+    private var idleTimer: Timer?
+    private var savedBrightness: CGFloat?
+    private var renderGone = false
+    private var webContentCrashCount = 0
+
+    init(config: HostConfig, windowScene: UIWindowScene) {
+        self.config = config
+        self.windowScene = windowScene
+        self.currentWindowMode = (config.mode == "visible") ? "visible" : "stealth"
+
+        let wvConfig = WKWebViewConfiguration()
+        if config.ephemeral {
+            wvConfig.websiteDataStore = .nonPersistent()
+        } else if #available(iOS 17.0, *), let uuid = UUID(uuidString: config.storeUUID) {
+            wvConfig.websiteDataStore = WKWebsiteDataStore(forIdentifier: uuid)
+        } else {
+            wvConfig.websiteDataStore = .default()
+        }
+        wvConfig.mediaTypesRequiringUserActionForPlayback = []
+        wvConfig.allowsInlineMediaPlayback = true
+        wvConfig.preferences.javaScriptCanOpenWindowsAutomatically = true
+        wvConfig.defaultWebpagePreferences.preferredContentMode = .desktop
+
+        let ucc = WKUserContentController()
+        let bridgeSource = Self.loadBridgeSource()
+        if !bridgeSource.isEmpty {
+            ucc.addUserScript(WKUserScript(
+                source: bridgeSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        } else {
+            NSLog("[m7a-ios-host] WARNING: webkit_bridge.js not found in bundle")
+        }
+        ucc.addUserScript(WKUserScript(
+            source: LOGIN_IFRAME_REGISTER_SCRIPT,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: false
+        ))
+        wvConfig.userContentController = ucc
+
+        self.webView = WKWebView(frame: .zero, configuration: wvConfig)
+        self.window = UIWindow(windowScene: windowScene)
+        super.init()
+
+        window.rootViewController = rootVC
+        rootVC.view.backgroundColor = .black
+        rootVC.view.addSubview(webView)
+        webView.frame = rootVC.view.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.customUserAgent = DEFAULT_USER_AGENT
+        if #available(iOS 16.4, *) {
+            webView.isInspectable = true
+        }
+        ucc.addScriptMessageHandler(self, contentWorld: .page, name: "m7frame")
+        ucc.addScriptMessageHandler(self, contentWorld: .page, name: "m7loginFrame")
+
+        // 保持亮屏，防止前台自动锁屏（iOS 切后台仍然会被系统挂起，隐形模式必须保持 App 在前台）
+        UIApplication.shared.isIdleTimerDisabled = true
+        _ = setWindowMode(currentWindowMode, fullscreen: config.fullscreen)
+        beginIdleWatch()
+    }
+
+    private static func loadBridgeSource() -> String {
+        if let path = Bundle.main.path(forResource: "webkit_bridge", ofType: "js"),
+           let source = try? String(contentsOfFile: path, encoding: .utf8) {
+            return source
+        }
+        return ""
+    }
+
+    // MARK: - Lifecycle
+
+    func start() {
+        _ = navigate(urlString: config.url)
+    }
+
+    func setBoundPort(_ port: UInt16) {
+        boundPort = port
+        persistSessionFile()
+    }
+
+    func recordActivity() {
+        lastControlActivity = CACurrentMediaTime()
+    }
+
+    private func beginIdleWatch() {
+        idleTimer?.invalidate()
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.isQuitting, self.config.idleExitSeconds > 0 else { return }
+                let idle = CACurrentMediaTime() - self.lastControlActivity
+                if idle >= self.config.idleExitSeconds {
+                    NSLog("[m7a-ios-host] idle for %.0fs, stopping cloud game and quitting", idle)
+                    self.gracefulQuit(stopCloudGame: true)
+                }
+            }
+        }
+    }
+
+    func applicationDidBecomeActive() {
+        if currentWindowMode == "stealth" {
+            _ = setWindowMode("stealth")
+        }
+    }
+
+    func applicationWillResignActive() {
+        NSLog("[m7a-ios-host] resign active")
+    }
+
+    func applicationDidEnterBackground() {
+        // 仅用于诊断：iOS 在进入后台后很快会挂起整个进程，没有 macOS 宿主的独立进程保活能力。
+        NSLog("[m7a-ios-host] backgrounded (renderGone=%@)", renderGone ? "true" : "false")
+    }
+
+    // MARK: - Session file
+
+    func persistSessionFile() {
+        guard boundPort > 0 else { return }
+        let payload: [String: Any] = [
+            "pid": Int(ProcessInfo.processInfo.processIdentifier),
+            "port": Int(boundPort),
+            "token": config.token,
+            "headless": currentWindowMode == "stealth",
+            "windowMode": currentWindowMode,
+            "profileKey": "ios-webkit",
+            "storeUuid": config.storeUUID,
+            "ephemeral": config.ephemeral,
+            "ownerPid": 0,
+            "platform": "ios",
+            "startedAt": startedAt,
+        ]
+        HostFiles.writeJSONAtomically(payload, to: HostConfig.sessionFileURL)
+    }
+
+    // MARK: - Window Mode
+
+    private func dimScreen() {
+        if savedBrightness == nil {
+            savedBrightness = UIScreen.main.brightness
+        }
+        UIScreen.main.brightness = 0.0
+    }
+
+    private func restoreBrightness() {
+        if let saved = savedBrightness {
+            UIScreen.main.brightness = saved
+            savedBrightness = nil
+        }
+    }
+
+    @discardableResult
+    func setWindowMode(_ mode: String, fullscreen: Bool? = nil) -> [String: Any] {
+        let target = (mode == "stealth") ? "stealth" : "visible"
+
+        switch target {
+        case "stealth":
+            currentWindowMode = "stealth"
+            closeAllPopups()
+            // 低于 normal 层级：不会盖住系统弹出框；同 App 也没有别的可见窗口。
+            window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue - 1)
+            window.isHidden = false
+            window.makeKeyAndVisible()
+            window.frame = CGRect(
+                x: 0,
+                y: 0,
+                width: CGFloat(config.stealthWidth),
+                height: CGFloat(config.stealthHeight)
+            )
+            window.alpha = CGFloat(max(0.001, min(1.0, config.stealthAlpha)))
+            window.isUserInteractionEnabled = false
+            window.backgroundColor = .black
+            if config.dimBrightness {
+                dimScreen()
+            }
+            Task { @MainActor in
+                _ = await self.evalJS("window.__m7aWebKitBridge && window.__m7aWebKitBridge.setBackgroundMute(true)")
+            }
+
+        default:
+            currentWindowMode = "visible"
+            restoreBrightness()
+            window.windowLevel = .normal
+            window.isHidden = false
+            window.makeKeyAndVisible()
+            window.frame = windowScene.coordinateSpace.bounds
+            window.alpha = 1.0
+            window.isUserInteractionEnabled = true
+            Task { @MainActor in
+                _ = await self.evalJS("window.__m7aWebKitBridge && window.__m7aWebKitBridge.setBackgroundMute(false)")
+            }
+        }
+
+        window.layoutIfNeeded()
+        webView.frame = rootVC.view.bounds
+        persistSessionFile()
+        return status()
+    }
+
+    private func closeAllPopups() {
+        for entry in popupWindows {
+            entry.window.isHidden = true
+            entry.window.rootViewController = nil
+        }
+        popupWindows.removeAll()
+    }
+
+    // MARK: - Status
+
+    func status() -> [String: Any] {
+        return [
+            "ok": true,
+            "version": HOST_VERSION,
+            "pid": Int(ProcessInfo.processInfo.processIdentifier),
+            "port": Int(boundPort),
+            "platform": "ios",
+            "windowMode": currentWindowMode,
+            "headless": currentWindowMode == "stealth",
+            "isVisible": !window.isHidden,
+            "isMiniaturized": false,
+            "isKeyWindow": window.isKeyWindow,
+            "occlusionVisible": !window.isHidden,
+            "url": webView.url?.absoluteString ?? lastLoadedURL,
+            "title": webView.title ?? "",
+            "isLoading": webView.isLoading,
+            "navCommitSeq": navCommitSeq,
+            "navFinishSeq": navFinishSeq,
+            "navErrorSeq": navErrorSeq,
+            "lastNavError": lastNavError,
+            "renderGone": renderGone,
+            "webContentCrashCount": webContentCrashCount,
+            "hasLoginFrame": loginFrameInfo != nil,
+            "profileKey": "ios-webkit",
+            "ownerPid": 0,
+            "alpha": Double(window.alpha),
+        ]
+    }
+
+    // MARK: - Navigation
+
+    @discardableResult
+    func navigate(urlString: String) -> [String: Any] {
+        guard let url = URL(string: urlString) else {
+            return ["ok": false, "error": "invalid_url"]
+        }
+        let prevCommitSeq = navCommitSeq
+        let prevFinishSeq = navFinishSeq
+        lastLoadedURL = urlString
+        renderGone = false
+        loginFrameInfo = nil
+        if url.isFileURL {
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
+            webView.load(URLRequest(url: url))
+        }
+        return [
+            "ok": true,
+            "url": urlString,
+            "prevCommitSeq": prevCommitSeq,
+            "prevFinishSeq": prevFinishSeq,
+        ]
+    }
+
+    @discardableResult
+    func reload() -> [String: Any] {
+        let prevCommitSeq = navCommitSeq
+        let prevFinishSeq = navFinishSeq
+        renderGone = false
+        loginFrameInfo = nil
+        webView.reload()
+        return [
+            "ok": true,
+            "prevCommitSeq": prevCommitSeq,
+            "prevFinishSeq": prevFinishSeq,
+        ]
+    }
+
+    // MARK: - Delegate callbacks
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webContentCrashCount += 1
+        renderGone = true
+        loginFrameInfo = nil
+        NSLog("[m7a-ios-host] WARNING: WebContent process terminated (count=%d)", webContentCrashCount)
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if webView === self.webView {
+            navCommitSeq += 1
+            renderGone = false
+            loginFrameInfo = nil
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if webView === self.webView {
+            navFinishSeq += 1
+            renderGone = false
+            if currentWindowMode == "stealth" {
+                Task { @MainActor in
+                    _ = await self.evalJS("window.__m7aWebKitBridge && window.__m7aWebKitBridge.setBackgroundMute(true)")
+                }
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if webView === self.webView {
+            navErrorSeq += 1
+            lastNavError = error.localizedDescription
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if webView === self.webView {
+            navErrorSeq += 1
+            lastNavError = error.localizedDescription
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        let width = CGFloat(windowFeatures.width?.doubleValue ?? 520.0)
+        let height = CGFloat(windowFeatures.height?.doubleValue ?? 640.0)
+        let size = CGSize(width: max(320, min(width, 1280)), height: max(420, min(height, 900)))
+
+        let popupWebView = WKWebView(frame: CGRect(origin: .zero, size: size), configuration: configuration)
+        popupWebView.navigationDelegate = self
+        popupWebView.uiDelegate = self
+        popupWebView.customUserAgent = self.webView.customUserAgent
+
+        let popupVC = HostRootViewController()
+        popupVC.view.backgroundColor = .black
+        popupVC.view.addSubview(popupWebView)
+
+        let popupWindow = UIWindow(windowScene: windowScene)
+        popupWindow.rootViewController = popupVC
+        popupWindow.frame = CGRect(origin: .zero, size: size)
+        popupWindow.windowLevel = window.windowLevel
+        if currentWindowMode == "stealth" {
+            popupWindow.alpha = CGFloat(max(0.001, min(1.0, config.stealthAlpha)))
+            popupWindow.isUserInteractionEnabled = false
+            popupWindow.isHidden = false
+        } else {
+            popupWindow.alpha = 1.0
+            popupWindow.makeKeyAndVisible()
+        }
+
+        popupWindows.append((window: popupWindow, webView: popupWebView))
+        return popupWebView
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        if let idx = popupWindows.firstIndex(where: { $0.webView === webView }) {
+            let entry = popupWindows.remove(at: idx)
+            entry.window.isHidden = true
+            entry.window.rootViewController = nil
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor () -> Void
+    ) {
+        NSLog("[m7a-ios-host] JS alert: %@", message)
+        completionHandler()
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor (Bool) -> Void
+    ) {
+        NSLog("[m7a-ios-host] JS confirm: %@", message)
+        completionHandler(true)
+    }
+
+    // MARK: - WKScriptMessageHandlerWithReply（m7frame / m7loginFrame）
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) async -> (Any?, String?) {
+        if message.name == "m7loginFrame" {
+            self.loginFrameInfo = message.frameInfo
+            return (["registered": true], nil)
+        }
+
+        guard message.name == "m7frame", let body = message.body as? [String: Any] else {
+            return (nil, "invalid_message")
+        }
+        let reqId = (body["reqId"] as? String) ?? "unknown"
+        let b64 = (body["base64"] as? String) ?? ""
+        let imgData = Data(base64Encoded: b64) ?? Data()
+        let frame = CapturedFrame(
+            data: imgData,
+            format: (body["format"] as? String) ?? "jpeg",
+            width: (body["width"] as? Int) ?? 0,
+            height: (body["height"] as? Int) ?? 0,
+            sourceWidth: (body["sourceWidth"] as? Int) ?? 0,
+            sourceHeight: (body["sourceHeight"] as? Int) ?? 0,
+            rvfcFrames: (body["rvfcFrames"] as? Int) ?? 0
+        )
+        if let cont = self.pendingFrameContinuations.removeValue(forKey: reqId) {
+            cont.resume(returning: frame)
+        }
+        return (["received": true, "bytes": imgData.count], nil)
+    }
+
+    // MARK: - JS Evaluation
+
+    func evalJS(_ script: String) async -> [String: Any] {
+        do {
+            let result = try await webView.evaluateJavaScript(script)
+            return decodeJSResult(result)
+        } catch {
+            return ["ok": false, "error": String(describing: error)]
+        }
+    }
+
+    func callAsyncJS(_ body: String) async -> [String: Any] {
+        do {
+            let result = try await webView.callAsyncJavaScript(body, arguments: [:], in: nil, contentWorld: .page)
+            return decodeJSResult(result)
+        } catch {
+            return ["ok": false, "error": String(describing: error)]
+        }
+    }
+
+    func evalLoginFrame(_ script: String) async -> [String: Any] {
+        guard let frameInfo = loginFrameInfo else {
+            return ["ok": false, "error": "login_frame_not_ready"]
+        }
+        do {
+            let result: Any? = try await withCheckedThrowingContinuation { cont in
+                webView.evaluateJavaScript(script, in: frameInfo, in: .page) { evalResult in
+                    switch evalResult {
+                    case .success(let value):
+                        cont.resume(returning: value)
+                    case .failure(let err):
+                        cont.resume(throwing: err)
+                    }
+                }
+            }
+            return decodeJSResult(result)
+        } catch {
+            loginFrameInfo = nil
+            return ["ok": false, "error": String(describing: error)]
+        }
+    }
+
+    private func decodeJSResult(_ result: Any?) -> [String: Any] {
+        if let str = result as? String,
+           let data = str.data(using: .utf8),
+           let parsed = try? JSONSerialization.jsonObject(with: data) {
+            return ["ok": true, "result": parsed]
+        }
+        if let result {
+            if JSONSerialization.isValidJSONObject(["v": result]) {
+                return ["ok": true, "result": result]
+            }
+            return ["ok": true, "result": String(describing: result)]
+        }
+        return ["ok": true, "result": NSNull()]
+    }
+
+    // MARK: - Frame Capture
+
+    func captureFrame(crop: [Double], format: String, quality: Double, method: String) async -> HTTPResponsePayload {
+        let reqId = "f_\(UUID().uuidString.prefix(8))"
+        let safeFormat = (format == "png") ? "png" : "jpeg"
+        let safeMethod = (method == "webgl") ? "webgl" : "2d"
+        let safeQuality = max(0.1, min(1.0, quality))
+        let cropList = crop.count == 4 ? crop : [0.0, 0.0, 1.0, 1.0]
+
+        let frameTask = Task<CapturedFrame, Error> { @MainActor in
+            try await withCheckedThrowingContinuation { cont in
+                self.pendingFrameContinuations[reqId] = cont
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 8_000_000_000)
+                    if let stale = self.pendingFrameContinuations.removeValue(forKey: reqId) {
+                        stale.resume(throwing: NSError(
+                            domain: "M7AWebKit",
+                            code: -1,
+                            userInfo: [NSLocalizedDescriptionKey: "capture_timeout"]
+                        ))
+                    }
+                }
+            }
+        }
+
+        let optsObj: [String: Any] = [
+            "reqId": reqId,
+            "crop": cropList,
+            "format": safeFormat,
+            "quality": safeQuality,
+            "method": safeMethod,
+        ]
+        guard let optsData = try? JSONSerialization.data(withJSONObject: optsObj),
+              let optsJSON = String(data: optsData, encoding: .utf8)
+        else {
+            _ = pendingFrameContinuations.removeValue(forKey: reqId)
+            return .json(["ok": false, "error": "invalid_capture_opts"])
+        }
+
+        let jsBody = "if (!window.__m7aWebKitBridge) return JSON.stringify({ok:false,error:'bridge_missing'}); return JSON.stringify(await window.__m7aWebKitBridge.captureFrame(\(optsJSON)));"
+        let jsRes = await callAsyncJS(jsBody)
+        if let ok = jsRes["ok"] as? Bool, !ok {
+            if let cont = pendingFrameContinuations.removeValue(forKey: reqId) {
+                cont.resume(throwing: NSError(
+                    domain: "M7AWebKit",
+                    code: -2,
+                    userInfo: [NSLocalizedDescriptionKey: (jsRes["error"] as? String) ?? "eval_failed"]
+                ))
+            }
+            return .json(jsRes)
+        }
+        if let resDict = jsRes["result"] as? [String: Any], (resDict["ok"] as? Bool) == false {
+            if let cont = pendingFrameContinuations.removeValue(forKey: reqId) {
+                cont.resume(throwing: NSError(
+                    domain: "M7AWebKit",
+                    code: -3,
+                    userInfo: [NSLocalizedDescriptionKey: (resDict["error"] as? String) ?? "capture_failed"]
+                ))
+            }
+            return .json(resDict)
+        }
+
+        do {
+            let frame = try await frameTask.value
+            if frame.data.isEmpty {
+                return .json(["ok": false, "error": "empty_frame_data"])
+            }
+            let contentType = (frame.format == "png") ? "image/png" : "image/jpeg"
+            return .binary(
+                data: frame.data,
+                contentType: contentType,
+                headers: [
+                    "X-M7A-Capture-Ok": "1",
+                    "X-M7A-Format": frame.format,
+                    "X-M7A-Width": "\(frame.width)",
+                    "X-M7A-Height": "\(frame.height)",
+                    "X-M7A-Source-Width": "\(frame.sourceWidth)",
+                    "X-M7A-Source-Height": "\(frame.sourceHeight)",
+                    "X-M7A-RVFC-Frames": "\(frame.rvfcFrames)",
+                ]
+            )
+        } catch {
+            return .json(["ok": false, "error": error.localizedDescription])
+        }
+    }
+
+    func takePageSnapshot() async -> HTTPResponsePayload {
+        do {
+            let image: UIImage = try await withCheckedThrowingContinuation { cont in
+                webView.takeSnapshot(with: nil) { img, err in
+                    if let err {
+                        cont.resume(throwing: err)
+                    } else if let img {
+                        cont.resume(returning: img)
+                    } else {
+                        cont.resume(throwing: NSError(
+                            domain: "M7AWebKit",
+                            code: -4,
+                            userInfo: [NSLocalizedDescriptionKey: "empty_snapshot"]
+                        ))
+                    }
+                }
+            }
+            guard let pngData = image.pngData() else {
+                return .json(["ok": false, "error": "snapshot_encode_failed"])
+            }
+            let pxW = Int(image.size.width * image.scale)
+            let pxH = Int(image.size.height * image.scale)
+            return .binary(
+                data: pngData,
+                contentType: "image/png",
+                headers: [
+                    "X-M7A-Capture-Ok": "1",
+                    "X-M7A-Format": "png",
+                    "X-M7A-Width": "\(pxW)",
+                    "X-M7A-Height": "\(pxH)",
+                ]
+            )
+        } catch {
+            return .json(["ok": false, "error": error.localizedDescription])
+        }
+    }
+
+    // MARK: - Clipboard / Cookies / Quit
+
+    func setClipboard(_ text: String) -> [String: Any] {
+        UIPasteboard.general.string = text
+        return ["ok": true]
+    }
+
+    func flushCookies() async -> [String: Any] {
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        let count: Int = await withCheckedContinuation { cont in
+            store.getAllCookies { cookies in
+                cont.resume(returning: cookies.count)
+            }
+        }
+        return ["ok": true, "cookieCount": count]
+    }
+
+    func getCookiesJSON() async -> [String: Any] {
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        let list: [[String: Any]] = await withCheckedContinuation { cont in
+            store.getAllCookies { cookies in
+                let serialized: [[String: Any]] = cookies.map { c in
+                    var dict: [String: Any] = [
+                        "name": c.name,
+                        "value": c.value,
+                        "domain": c.domain,
+                        "path": c.path,
+                        "secure": c.isSecure,
+                        "httpOnly": c.isHTTPOnly,
+                    ]
+                    if let exp = c.expiresDate {
+                        dict["expiry"] = Int(exp.timeIntervalSince1970)
+                    }
+                    return dict
+                }
+                cont.resume(returning: serialized)
+            }
+        }
+        return ["ok": true, "cookies": list]
+    }
+
+    var isCurrentlyQuitting: Bool { isQuitting }
+
+    func gracefulQuit(stopCloudGame: Bool) {
+        guard !isQuitting else { return }
+        isQuitting = true
+        idleTimer?.invalidate()
+        closeAllPopups()
+
+        Task { @MainActor in
+            if stopCloudGame {
+                _ = await self.evalJS("window.__m7aWebKitBridge && window.__m7aWebKitBridge.releaseAll()")
+                _ = await self.evalJS("window.__m7aWebKitBridge && window.__m7aWebKitBridge.stopGame()")
+                try? await Task.sleep(nanoseconds: 400_000_000)
+            }
+            _ = await self.flushCookies()
+            self.restoreBrightness()
+            UIApplication.shared.isIdleTimerDisabled = false
+            HostFiles.removeSessionFileIfMatching(HostConfig.sessionFileURL)
+            NSLog("[m7a-ios-host] graceful quit complete (stopCloudGame=%@)", stopCloudGame ? "true" : "false")
+            // iOS 不允许普通 App 自行退出，但这是自签名实验 App，按宿主的 /quit 语义直接结束进程。
+            exit(0)
+        }
+    }
+}

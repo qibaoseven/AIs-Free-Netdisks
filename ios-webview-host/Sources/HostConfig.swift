@@ -1,0 +1,122 @@
+import Foundation
+import Security
+
+/// iOS 宿主的配置。首次启动会在 App 的「文件」目录（Documents）生成 m7a-host-config.json，
+/// 可以直接用「文件」App 或 Xcode 的设备容器下载来修改。
+struct HostConfig {
+    var mode: String = "stealth"        // "stealth"（有头但看不见）| "visible"（正常窗口，用来登录/调试）
+    var port: UInt16 = 18377            // HTTP 控制端口；0 = 系统随机分配
+    var token: String = ""              // X-M7A-Token，与 macOS 版一致；首次启动自动生成
+    var url: String = "https://sr.mihoyo.com/cloud/"
+    var ephemeral: Bool = false         // true = 不持久化网站数据（每次都要重新登录）
+    var storeUUID: String = ""          // WKWebsiteDataStore(forIdentifier:) 的 UUID，保证升级/重装 App 前登录态不丢
+    var fullscreen: Bool = false        // 仅 visible 模式：隐藏状态栏与 Home Indicator（本 App 一直隐藏）
+    var stealthAlpha: Double = 0.01     // stealth 模式下窗口的 alpha，0.002~0.05 之间按真机效果调整
+    var stealthWidth: Double = 1280     // stealth 窗口的逻辑尺寸（对齐 macOS 版 NSWindow 的 1280×720）
+    var stealthHeight: Double = 720
+    var bindHost: String = "127.0.0.1"  // "127.0.0.1" 配合 USB 端口转发；"0.0.0.0" 走局域网（注意令牌）
+    var dimBrightness: Bool = false     // stealth 模式下把屏幕亮度压到 0（会改系统亮度，退出/切回 visible 时恢复）
+    var idleExitSeconds: Double = 0     // >0 时：超过这么久没有控制请求就自动 releaseAll + stopGame 并退出，0 = 关闭
+
+    static var documentsDir: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+    static var configFileURL: URL { documentsDir.appendingPathComponent("m7a-host-config.json") }
+    static var sessionFileURL: URL { documentsDir.appendingPathComponent("m7a-host-session.json") }
+
+    static func randomTokenHex(byteCount: Int = 32) -> String {
+        var bytes = [UInt8](repeating: 0, count: byteCount)
+        let status = SecRandomCopyBytes(kSecRandomDefault, byteCount, &bytes)
+        if status != errSecSuccess {
+            for idx in 0..<byteCount {
+                bytes[idx] = UInt8.random(in: 0...255)
+            }
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func load() -> HostConfig {
+        var cfg = HostConfig()
+        if let data = try? Data(contentsOf: configFileURL),
+           let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            if let v = obj["mode"] as? String { cfg.mode = (v == "visible") ? "visible" : "stealth" }
+            if let v = obj["port"] as? NSNumber { cfg.port = UInt16(clamping: v.intValue) }
+            if let v = obj["token"] as? String { cfg.token = v }
+            if let v = obj["url"] as? String, !v.isEmpty { cfg.url = v }
+            if let v = obj["ephemeral"] as? Bool { cfg.ephemeral = v }
+            if let v = obj["storeUUID"] as? String { cfg.storeUUID = v }
+            if let v = obj["fullscreen"] as? Bool { cfg.fullscreen = v }
+            if let v = obj["stealthAlpha"] as? NSNumber { cfg.stealthAlpha = v.doubleValue }
+            if let v = obj["stealthWidth"] as? NSNumber { cfg.stealthWidth = v.doubleValue }
+            if let v = obj["stealthHeight"] as? NSNumber { cfg.stealthHeight = v.doubleValue }
+            if let v = obj["bindHost"] as? String, !v.isEmpty { cfg.bindHost = v }
+            if let v = obj["dimBrightness"] as? Bool { cfg.dimBrightness = v }
+            if let v = obj["idleExitSeconds"] as? NSNumber { cfg.idleExitSeconds = v.doubleValue }
+        }
+
+        var changed = false
+        if cfg.token.count < 32 {
+            cfg.token = randomTokenHex()
+            changed = true
+        }
+        if UUID(uuidString: cfg.storeUUID) == nil {
+            cfg.storeUUID = UUID().uuidString
+            changed = true
+        }
+        if cfg.stealthAlpha < 0.001 || cfg.stealthAlpha > 1.0 { cfg.stealthAlpha = 0.01 }
+        if cfg.stealthWidth < 320 { cfg.stealthWidth = 1280 }
+        if cfg.stealthHeight < 240 { cfg.stealthHeight = 720 }
+        if changed || !FileManager.default.fileExists(atPath: configFileURL.path) {
+            cfg.save()
+        }
+        return cfg
+    }
+
+    func save() {
+        let payload: [String: Any] = [
+            "mode": mode,
+            "port": Int(port),
+            "token": token,
+            "url": url,
+            "ephemeral": ephemeral,
+            "storeUUID": storeUUID,
+            "fullscreen": fullscreen,
+            "stealthAlpha": stealthAlpha,
+            "stealthWidth": stealthWidth,
+            "stealthHeight": stealthHeight,
+            "bindHost": bindHost,
+            "dimBrightness": dimBrightness,
+            "idleExitSeconds": idleExitSeconds,
+        ]
+        do {
+            try FileManager.default.createDirectory(at: HostConfig.documentsDir, withIntermediateDirectories: true)
+            let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: HostConfig.configFileURL, options: .atomic)
+        } catch {
+            NSLog("[m7a-ios-host] WARNING: failed to write config: %@", String(describing: error))
+        }
+    }
+}
+
+enum HostFiles {
+    static func writeJSONAtomically(_ payload: [String: Any], to url: URL) {
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+            try data.write(to: url, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch {
+            NSLog("[m7a-ios-host] WARNING: failed to write session file: %@", String(describing: error))
+        }
+    }
+
+    static func removeSessionFileIfMatching(_ url: URL?) {
+        guard let url else { return }
+        guard let data = try? Data(contentsOf: url),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let filePid = obj["pid"] as? Int,
+              filePid == Int(ProcessInfo.processInfo.processIdentifier)
+        else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+}
