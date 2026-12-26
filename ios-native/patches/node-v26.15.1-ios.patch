@@ -92,3 +92,17 @@
  
      # Enable the Maglev compiler.
      # Sets -dV8_ENABLE_MAGLEV
+--- a/deps/v8/src/objects/map.h
++++ b/deps/v8/src/objects/map.h
+@@ -739,8 +739,10 @@
+   // (i.e. the canonical RTT for their static type) here, for fast access
+   // from type checks in generated code.
+   DECL_ACCESSORS(immediate_supertype_map, Tagged<Map>)
++#endif  // V8_ENABLE_WEBASSEMBLY
++  // Keep the offset constant available even when WebAssembly is disabled;
++  // V8's postmortem metadata generator unconditionally references it.
+   static constexpr int kImmediateSupertypeOffset = kDependentCodeOffset;
+-#endif  // V8_ENABLE_WEBASSEMBLY
+ 
+   // [prototype_validity_cell]: Cell containing the validity bit for prototype
+   // chains or Tagged<Smi>(0) if uninitialized.
