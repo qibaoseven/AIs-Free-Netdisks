@@ -1,23 +1,14 @@
---- a/tools/v8_gypfiles/v8.gyp
-+++ b/tools/v8_gypfiles/v8.gyp
-@@ -1531,7 +1531,7 @@
-             }],
-           ],
-         }],
--        ['OS=="linux" or OS=="openharmony"', {
-+        ['OS=="linux" or OS=="openharmony" or (_toolset=="host" and host_os=="linux")', {
-           'sources': [
-             '<(V8_ROOT)/src/base/debug/stack_trace_posix.cc',
-             '<(V8_ROOT)/src/base/platform/platform-linux.cc',
-@@ -1605,7 +1605,7 @@
-             '<(V8_ROOT)/src/base/platform/platform-darwin.cc',
-           ]
-         }],
--        ['OS == "ios"', {
-+        ['OS == "ios" and _toolset=="target"', {
-           'sources': [
-             '<(V8_ROOT)/src/base/debug/stack_trace_posix.cc',
-             '<(V8_ROOT)/src/base/platform/platform-darwin.cc',
+--- a/node.gypi
++++ b/node.gypi
+@@ -272,7 +272,7 @@
+       'defines': [ 'NODE_BUNDLED_ZSTD' ],
+     }],
+ 
+-    [ 'OS=="mac"', {
++    [ 'OS=="mac" or OS=="ios"', {
+       # linking Corefoundation is needed since certain macOS debugging tools
+       # like Instruments require it for some features. Security is needed for
+       # --use-system-ca.
 --- a/common.gypi
 +++ b/common.gypi
 @@ -202,7 +202,7 @@
@@ -52,3 +43,52 @@
        [ 'OS in "linux freebsd openbsd solaris aix os400 openharmony zos"', {
          'cflags': [ '-pthread' ],
          'ldflags': [ '-pthread' ],
+--- a/tools/v8_gypfiles/v8.gyp
++++ b/tools/v8_gypfiles/v8.gyp
+@@ -1531,7 +1531,7 @@
+             }],
+           ],
+         }],
+-        ['OS=="linux" or OS=="openharmony"', {
++        ['OS=="linux" or OS=="openharmony" or (_toolset=="host" and host_os=="linux")', {
+           'sources': [
+             '<(V8_ROOT)/src/base/debug/stack_trace_posix.cc',
+             '<(V8_ROOT)/src/base/platform/platform-linux.cc',
+@@ -1605,7 +1605,7 @@
+             '<(V8_ROOT)/src/base/platform/platform-darwin.cc',
+           ]
+         }],
+-        ['OS == "ios"', {
++        ['OS == "ios" and _toolset=="target"', {
+           'sources': [
+             '<(V8_ROOT)/src/base/debug/stack_trace_posix.cc',
+             '<(V8_ROOT)/src/base/platform/platform-darwin.cc',
+--- a/tools/v8_gypfiles/features.gypi
++++ b/tools/v8_gypfiles/features.gypi
+@@ -136,7 +136,7 @@
+     'v8_enable_fast_mksnapshot%': 0,
+ 
+     # Enable using multiple threads to build builtins in mksnapshot.
+-    'v8_enable_concurrent_mksnapshot%': 1,
++    'v8_enable_concurrent_mksnapshot%': 0,
+ 
+     # Enable the registration of unwinding info for Windows/x64 and ARM64.
+     'v8_win64_unwinding_info%': 1,
+@@ -288,7 +288,7 @@
+ 
+     # Enable Sparkplug
+     # Sets -DV8_ENABLE_SPARKPLUG.
+-    'v8_enable_sparkplug%': 1,
++    'v8_enable_sparkplug%': 0,
+ 
+     # Whether custom embedder snapshots may extend (= allocate new objects in)
+     # ReadOnlySpace.
+@@ -319,7 +319,7 @@
+ 
+     # Enable the Turbofan compiler.
+     # Sets -dV8_ENABLE_TURBOFAN
+-    'v8_enable_turbofan%': 1,
++    'v8_enable_turbofan%': 0,
+ 
+     # Enable the Maglev compiler.
+     # Sets -dV8_ENABLE_MAGLEV
