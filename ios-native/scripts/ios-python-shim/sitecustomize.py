@@ -22,7 +22,9 @@ with open(os.path.join(_TARGET_STDLIB, "_sysconfigdata__ios_arm64-iphoneos.py"),
 _tv = dict(_ns["build_time_vars"])
 
 def _paths(relative=False):
-    base = "" if relative else _TARGET
+    # With vars={"base": "", "platbase": ""} sysconfig paths must keep their
+    # leading "/" (e.g. "/lib/python3.15/site-packages"); Meson strips it.
+    base = "/" if relative else _TARGET
     def P(rel):
         return os.path.join(base, rel) if base else rel
     return {
