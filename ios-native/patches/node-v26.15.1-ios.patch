@@ -137,13 +137,19 @@
            ],
 --- a/tools/v8_gypfiles/v8.gyp
 +++ b/tools/v8_gypfiles/v8.gyp
-@@ -988,6 +988,9 @@
-         }, {
-           'sources': ['<(V8_ROOT)/src/compiler/turbofan-disabled.cc'],
-         }],
+@@ -981,12 +981,11 @@
+         'v8_libbase',
+         'v8_shared_internal_headers',
+         'v8_pch',
++        'v8_compiler_sources',
+       ],
+       'conditions': [
+-        ['v8_enable_turbofan==1', {
+-          'dependencies': ['v8_compiler_sources'],
+-        }, {
+-          'sources': ['<(V8_ROOT)/src/compiler/turbofan-disabled.cc'],
 +        ['node_shared_abseil=="false"', {
 +          'dependencies': ['abseil.gyp:abseil'],
-+        }],
+         }],
        ],
      },  # v8_compiler_for_mksnapshot_source_set
-     {

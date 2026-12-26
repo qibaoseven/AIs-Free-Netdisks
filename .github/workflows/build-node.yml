@@ -23,6 +23,14 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Restore Node build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: work/node-v26.15.1/out/Release
+          key: node-out-${{ hashFiles('ios-native/patches/node-v26.15.1-ios.patch', 'ci/build-node-collect.sh', 'ci/lib.sh', 'ci/host-cc-group.sh', 'ci/host-cxx-group.sh') }}-${{ github.run_id }}
+          restore-keys: |
+            node-out-${{ hashFiles('ios-native/patches/node-v26.15.1-ios.patch', 'ci/build-node-collect.sh', 'ci/lib.sh', 'ci/host-cc-group.sh', 'ci/host-cxx-group.sh') }}-
+
       - name: Install host build dependencies
         run: |
           sudo apt-get update -qq
@@ -62,6 +70,14 @@ jobs:
           bash ci/push-result.sh ci-output-node ci-out
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Save Node build cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: work/node-v26.15.1/out/Release
+          key: node-out-${{ hashFiles('ios-native/patches/node-v26.15.1-ios.patch', 'ci/build-node-collect.sh', 'ci/lib.sh', 'ci/host-cc-group.sh', 'ci/host-cxx-group.sh') }}-${{ github.run_id }}
 
       - name: Fail job if build failed
         if: steps.build.outcome != 'success'
