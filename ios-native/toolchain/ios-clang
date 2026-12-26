@@ -27,4 +27,8 @@ if [ "$link" = 1 ]; then
     -Xlinker -platform_version -Xlinker ios -Xlinker "$MIN_OS" -Xlinker "$SDK_VER"
     -Xlinker -syslibroot -Xlinker "$SDK")
 fi
-exec "$REAL_CLANG" "${args[@]}" "$@"
+if [ "$link" = 1 ]; then
+  exec "$REAL_CLANG" "${args[@]}" "$@" -lclang_rt.ios
+else
+  exec "$REAL_CLANG" "${args[@]}" "$@"
+fi

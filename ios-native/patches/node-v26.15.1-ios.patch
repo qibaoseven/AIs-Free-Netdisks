@@ -16,7 +16,7 @@
            ],
          },
 -        'cflags': [ '-O3' ],
-+        'cflags': [ '-O0' ],
++        'cflags': [ '-O1' ],
          'conditions': [
            ['enable_lto=="true"', {
              'cflags': ['<(lto)'],
