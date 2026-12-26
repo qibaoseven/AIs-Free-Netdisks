@@ -18,6 +18,7 @@ ios-webview-host/
 │   ├── SceneDelegate.swift     # 读配置、起 HTTP 服务、启动宿主
 │   ├── HostConfig.swift        # Documents/m7a-host-config.json 读写；session 文件
 │   ├── CloudWebHost.swift      # 从 MacWebCloudHost 移植的 WKWebView 宿主（核心）
+│   ├── PipBroadcaster.swift    # 画中画：AVSampleBufferDisplayLayer 内容源，喂实时进度帧 + 后台保活
 │   └── LocalControlServer.swift# 从 macOS 版原样移植的回环 HTTP 服务
 └── Resources/
     └── webkit_bridge.js        # 直接复制自 assets/cloud/webkit_bridge.js，未改动
@@ -58,11 +59,17 @@ Xcode → New Project → iOS → App（Interface 选 Storyboard 也行，随后
 | `url` | `https://sr.mihoyo.com/cloud/` | 首次加载地址 |
 | `ephemeral` | `false` | true = 不持久化（每次要重新登录） |
 | `storeUUID` | 自动生成 | `WKWebsiteDataStore(forIdentifier:)` 用，固定住登录态 |
-| `stealthAlpha` | `0.01` | stealth 窗口 alpha，真机看不清就调 0.002，怕不渲染就调 0.03~0.05 |
+| `stealthStrategy` | `"cover"` | `cover` = 底层窗口 alpha=1 正常渲染 + 顶层纯色 `UIWindow` 盖住（推荐）；`alpha` = 旧方案近透明窗口 |
+| `coverLabel` | `""` | cover 策略时顶层遮挡窗口上的小字提示，空 = 纯黑 |
+| `stealthAlpha` | `0.01` | 仅 `stealthStrategy="alpha"` 时生效 |
 | `stealthWidth/Height` | `1280/720` | stealth 窗口逻辑尺寸（对齐 macOS 版 NSWindow） |
 | `bindHost` | `"127.0.0.1"` | 走 USB 端口转发保持 127.0.0.1；改 `0.0.0.0` 可局域网直连（务必守住 token） |
 | `dimBrightness` | `false` | stealth 时把系统亮度压到 0（会改系统亮度，切回 visible / 退出时恢复） |
 | `idleExitSeconds` | `0` | >0 时：超过这么久无控制请求就 releaseAll + stopGame 并退出 |
+| `pipKeepAlive` | `true` | 用画中画喂实时进度帧并保活后台（需要 `UIBackgroundModes: audio`，project.yml 已带） |
+| `pipAutoStart` | `true` | 即将切后台时自动拉起画中画 |
+| `pipInterval` | `1.0` | 画中画喂帧间隔（秒，最小 0.3） |
+| `pipQuality` | `0.6` | 画中画截图 JPEG 质量 |
 
 改完配置是把 App 划掉重启（不是重装）。运行中的端口、token 还会写到 `m7a-host-session.json`，内容与 macOS 版字段兼容并多一个 `"platform": "ios"`。
 
@@ -72,7 +79,7 @@ Xcode → New Project → iOS → App（Interface 选 Storyboard 也行，随后
 
 | | macOS 版 | 这个 iOS 版 |
 |---|---|---|
-| 窗口 | 无边框 `NSWindow`，`alpha=0.002`，`level=.statusBar`，`ignoresMouseEvents`，`activationPolicy=.accessory` | `UIWindow`，`alpha=0.01`（可配），`windowLevel = normal - 1`，`isUserInteractionEnabled=false`，frame 1280×720，`isIdleTimerDisabled=true` 保持亮屏 |
+| 窗口 | 无边框 `NSWindow`，`alpha=0.002`，`level=.statusBar`，`ignoresMouseEvents`，`activationPolicy=.accessory` | 两层窗口：底层 `UIWindow`（`.normal`，alpha=1，1280×720，加载 WKWebView）完全正常渲染；顶层 `coverWindow`（`.normal + 1`，纯黑，是 key window）把它整块盖住。`isIdleTimerDisabled=true` 保持亮屏。`stealthStrategy="alpha"` 可切回近透明方案 |
 | 进程 | 独立可执行 `m7a-webview-host`，Python 子进程拉起，owner PID watchdog | 宿主和 UI 在同一个 App 进程里，没有子进程 / watchdog / 命令行参数；配置走 Documents |
 | 防降频 | JS 里伪造 `visibilityState=visible`、`hidden=false`、`hasFocus()=true`，拦 `visibilitychange` | 完全相同的 `webkit_bridge.js`（`spoofVisibility` 默认就是开） |
 | 静音 | `setBackgroundMute(true)` 静音所有 video/audio/AudioContext | 相同 |
@@ -83,8 +90,16 @@ Xcode → New Project → iOS → App（Interface 选 Storyboard 也行，随后
 | 剪贴板 | `NSPasteboard` | `UIPasteboard`（桥接脚本自己的 30s 虚拟剪贴板照常生效） |
 | 退出 | `NSApp.terminate` | cleanup 完 `exit(0)` |
 
-**必须知道的一点**：iOS 没有 macOS 那种“隐身也要能待在后台”的宽松调度。App 切后台或锁屏后系统很快会挂起整个进程，WKWebView 的视频/定时器都会停。
-所以 stealth 模式的前提是**App 保持在前台**（屏幕可以几乎全黑，但别按 Home、别锁屏）；`sceneDidEnterBackground` 里只会打一条警告日志。没有做后台保活，也不建议在非越狱设备上折腾。
+**画中画保活（`pipKeepAlive`）**：App 即将切后台（`applicationWillResignActive`）时自动调 `AVPictureInPictureController.startPictureInPicture()`，
+内容源是 `AVSampleBufferDisplayLayer`（iOS 15+ 的 `ContentSource(sampleBufferDisplayLayer:playbackDelegate:)`）。`PipBroadcaster` 每 `pipInterval` 秒
+从 WKWebView 抓一帧（优先 `<video>` canvas 抓帧，退回 `takeSnapshot`），转成 `CVPixelBuffer` → `CMSampleBuffer` 入队，
+所以 **PiP 小窗里显示的就是“清日常”的实时进度**。只要 PiP 处于激活状态、`UIBackgroundModes` 含 `audio`、`AVAudioSession` 处于活跃的 `.playback` 会话
+（另外还循环播放一段内存里生成的 1 秒静音 WAV 作为保险），进程在切后台 / 锁屏后会继续存活，WKWebView 的定时器和抓帧也能继续跑。
+
+**仍然要说清楚的边界**：
+- 画中画不是“免费的后台”：用户手动关掉 PiP 小窗、或 App 被系统回收，保活就结束；PiP 期间屏幕上会有系统的小窗 UI，用户是看得见的（这也正好用来显示进度）。
+- iOS 没有 macOS 那种无条件的后台常驻，别指望锁屏一整夜还稳；进入后台仍可能被系统降频/回收 WebContent 进程，宿主会记 `webContentCrashCount`，需要的话用 `/reload` 或回到前台处理。
+- 静音音频 + 画中画属于系统允许的正规 `audio` 后台能力，不需要越狱；但 App Store 审核大概率会问用途，自签自用无碍。
 
 ## 怎么让原来的 Python 控制器连上来
 
@@ -112,6 +127,10 @@ script = ("if (!window.__m7aWebKitBridge) return JSON.stringify({ok:false});"
 print(host.request_json("/eval", {"script": script, "async": True}))
 
 img, headers, err = host.request_binary("/capture", {"crop": [0, 0, 1, 1], "format": "jpeg", "quality": 0.92, "method": "2d"})
+
+host.request_json("/pip", {"action": "status"})   # supported/possible/active/feeding/lastError
+host.request_json("/pip", {"action": "start"})    # 手动拉起画中画（App 在前台时调用最稳）
+host.request_json("/pip", {"action": "stop"})
 ```
 
 要让 `WebKitCloudSession` 整套直接用，只需把 `module/game/cloud_webkit.py` 里的 `_spawn_host()` 换成“读 token → `WebKitHostClient(port=18377, token=...)` → `/status` 握手 → `/adopt`”，并在 `is_webkit_supported_platform()` 里放行 iOS attach 模式（Python 仍跑在 Mac 上，`darwin` 判断本来就是通过的，所以实际上只要跳过 `_spawn_host` 里找可执行文件那一段）。
@@ -121,9 +140,10 @@ img, headers, err = host.request_binary("/capture", {"crop": [0, 0, 1, 1], "form
 Linux 容器里没有 Xcode，**这份代码没有编译和上机跑过**，下面是移植时按 iOS 行为推断、必须先实测的点：
 
 1. **先 `mode: "visible"` 跑通整条链路**：页面加载 → `/probe` 里能看到 `video.found=true`、`rvfcFrames` 在涨 → `/capture` 能拿到画面 → `mouseAction` 点击有效。visible 通了再切 stealth。
-2. **alpha≈0.01 的窗口里 WKWebView 是否照常解码视频**：这是整个 stealth 思路成立与否的关键。如果 `rvfcFrames` 不涨或 `video.paused=true`，依次试：调大 `stealthAlpha`（0.03/0.05）、`dimBrightness: true`、把 `windowLevel` 改成 `.normal`（`CloudWebHost.swift` 的 `setWindowMode` 里一行）。
+2. **cover 策略（默认）**：底层窗口 alpha=1，理论上就是完整可见渲染，`rvfcFrames` 应该正常增长；确认顶层纯黑窗口确实挡住了画面（看不到游戏）、触摸也点不到下层。如果仍想验证旧方案，把 `stealthStrategy` 改成 `"alpha"`。
 3. **窗口大于屏幕**：`stealthWidth/Height=1280×720` 在多数 iPhone 上超出物理屏幕，UIWindow 允许，但页面布局/视频解码是否受影响要实测；不行就把尺寸改成屏幕尺寸。逻辑坐标不依赖这个——`webkit_bridge.js` 用 `getBoundingClientRect()` 换算 1920×1080 → client 坐标。
 4. **`mediaTypesRequiringUserActionForPlayback = []` + `allowsInlineMediaPlayback = true`** 下自动播放是否放行（原版 macOS 也是这么配的，UA 也用了同一个桌面 Safari UA）。
 5. **`evaluateJavaScript(_:in: frameInfo, in: .page)` 能否拿到登录 iframe**：依赖 `LOGIN_IFRAME_REGISTER_SCRIPT` 在子 frame 里 post 到 `m7loginFrame` 并带上 `message.frameInfo`，与 macOS 相同，实机用 `/status` 的 `hasLoginFrame` 验证。
 6. **登录/风控**：登录态可以通过 visible 模式手动扫码获得、写入持久 store；stealth 下若触发网页自己弹的登录/验证，用 visible 模式处理。云·星穹铁道游戏层不校验 `isTrusted` 是 macOS/Android 两端生产验证过的，但登录页、验证码不在这个结论范围内。
-7. **调试手段**：`webView.isInspectable = true` 已打开；Mac 用 Safari → 开发 → 你的 iPhone → 选中该 WKWebView 可直接在控制台看 `document.visibilityState`、`video.paused`、`performance` 等。
+7. **画中画保活**：先 `/pip {"action":"status"}` 看 `supported=true`、`possible` 是否变 true；再点按钮（或 `{"action":"start"}`）看 PiP 小窗是否出现实时画面；然后按 Home/锁屏，等 30 秒后再看 `/status` 的 `pipActive`、日志和画面是否还在走。常见失败原因：`isPictureInPicturePossible` 为 false（图层还没出帧 → 等 1-2 个喂帧周期）、没在 App 活跃时调用 start、Info.plist 缺 `UIBackgroundModes: audio`（project.yml 已加，手工建工程要自己补）。
+8. **调试手段**：`webView.isInspectable = true` 已打开；Mac 用 Safari → 开发 → 你的 iPhone → 选中该 WKWebView 可直接在控制台看 `document.visibilityState`、`video.paused`、`performance` 等。

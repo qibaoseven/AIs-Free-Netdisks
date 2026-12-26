@@ -11,12 +11,18 @@ struct HostConfig {
     var ephemeral: Bool = false         // true = 不持久化网站数据（每次都要重新登录）
     var storeUUID: String = ""          // WKWebsiteDataStore(forIdentifier:) 的 UUID，保证升级/重装 App 前登录态不丢
     var fullscreen: Bool = false        // 仅 visible 模式：隐藏状态栏与 Home Indicator（本 App 一直隐藏）
-    var stealthAlpha: Double = 0.01     // stealth 模式下窗口的 alpha，0.002~0.05 之间按真机效果调整
+    var stealthStrategy: String = "cover" // "cover" = 底层窗口正常渲染 + 顶层纯色窗口盖住（推荐）；"alpha" = macOS 同款近透明窗口
+    var coverLabel: String = ""         // cover 策略时顶层遮挡窗口上显示的提示文字，空 = 纯黑
+    var stealthAlpha: Double = 0.01     // 仅 stealthStrategy=alpha 时生效
     var stealthWidth: Double = 1280     // stealth 窗口的逻辑尺寸（对齐 macOS 版 NSWindow 的 1280×720）
     var stealthHeight: Double = 720
     var bindHost: String = "127.0.0.1"  // "127.0.0.1" 配合 USB 端口转发；"0.0.0.0" 走局域网（注意令牌）
     var dimBrightness: Bool = false     // stealth 模式下把屏幕亮度压到 0（会改系统亮度，退出/切回 visible 时恢复）
     var idleExitSeconds: Double = 0     // >0 时：超过这么久没有控制请求就自动 releaseAll + stopGame 并退出，0 = 关闭
+    var pipKeepAlive: Bool = true       // 用画中画（AVSampleBufferDisplayLayer 内容源）显示实时进度并保活后台
+    var pipAutoStart: Bool = true       // App 即将切后台时自动拉起画中画
+    var pipInterval: Double = 1.0       // 画中画喂帧间隔（秒）
+    var pipQuality: Double = 0.6        // 画中画截图 JPEG 质量
 
     static var documentsDir: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -46,12 +52,18 @@ struct HostConfig {
             if let v = obj["ephemeral"] as? Bool { cfg.ephemeral = v }
             if let v = obj["storeUUID"] as? String { cfg.storeUUID = v }
             if let v = obj["fullscreen"] as? Bool { cfg.fullscreen = v }
+            if let v = obj["stealthStrategy"] as? String { cfg.stealthStrategy = (v == "alpha") ? "alpha" : "cover" }
+            if let v = obj["coverLabel"] as? String { cfg.coverLabel = v }
             if let v = obj["stealthAlpha"] as? NSNumber { cfg.stealthAlpha = v.doubleValue }
             if let v = obj["stealthWidth"] as? NSNumber { cfg.stealthWidth = v.doubleValue }
             if let v = obj["stealthHeight"] as? NSNumber { cfg.stealthHeight = v.doubleValue }
             if let v = obj["bindHost"] as? String, !v.isEmpty { cfg.bindHost = v }
             if let v = obj["dimBrightness"] as? Bool { cfg.dimBrightness = v }
             if let v = obj["idleExitSeconds"] as? NSNumber { cfg.idleExitSeconds = v.doubleValue }
+            if let v = obj["pipKeepAlive"] as? Bool { cfg.pipKeepAlive = v }
+            if let v = obj["pipAutoStart"] as? Bool { cfg.pipAutoStart = v }
+            if let v = obj["pipInterval"] as? NSNumber { cfg.pipInterval = v.doubleValue }
+            if let v = obj["pipQuality"] as? NSNumber { cfg.pipQuality = v.doubleValue }
         }
 
         var changed = false
@@ -66,6 +78,8 @@ struct HostConfig {
         if cfg.stealthAlpha < 0.001 || cfg.stealthAlpha > 1.0 { cfg.stealthAlpha = 0.01 }
         if cfg.stealthWidth < 320 { cfg.stealthWidth = 1280 }
         if cfg.stealthHeight < 240 { cfg.stealthHeight = 720 }
+        if cfg.pipInterval < 0.3 { cfg.pipInterval = 0.3 }
+        if cfg.pipQuality < 0.2 || cfg.pipQuality > 1.0 { cfg.pipQuality = 0.6 }
         if changed || !FileManager.default.fileExists(atPath: configFileURL.path) {
             cfg.save()
         }
@@ -81,12 +95,18 @@ struct HostConfig {
             "ephemeral": ephemeral,
             "storeUUID": storeUUID,
             "fullscreen": fullscreen,
+            "stealthStrategy": stealthStrategy,
+            "coverLabel": coverLabel,
             "stealthAlpha": stealthAlpha,
             "stealthWidth": stealthWidth,
             "stealthHeight": stealthHeight,
             "bindHost": bindHost,
             "dimBrightness": dimBrightness,
             "idleExitSeconds": idleExitSeconds,
+            "pipKeepAlive": pipKeepAlive,
+            "pipAutoStart": pipAutoStart,
+            "pipInterval": pipInterval,
+            "pipQuality": pipQuality,
         ]
         do {
             try FileManager.default.createDirectory(at: HostConfig.documentsDir, withIntermediateDirectories: true)

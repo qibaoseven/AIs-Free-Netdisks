@@ -85,6 +85,10 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     let webView: WKWebView
 
     private let rootVC = HostRootViewController()
+    private let coverVC = HostRootViewController()
+    private let coverWindow: UIWindow
+    private var coverLabel: UILabel?
+    private var pip: PipBroadcaster!
     private let windowScene: UIWindowScene
     private var popupWindows: [(window: UIWindow, webView: WKWebView)] = []
 
@@ -143,6 +147,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
 
         self.webView = WKWebView(frame: .zero, configuration: wvConfig)
         self.window = UIWindow(windowScene: windowScene)
+        self.coverWindow = UIWindow(windowScene: windowScene)
         super.init()
 
         window.rootViewController = rootVC
@@ -160,9 +165,37 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         ucc.addScriptMessageHandler(self, contentWorld: .page, name: "m7frame")
         ucc.addScriptMessageHandler(self, contentWorld: .page, name: "m7loginFrame")
 
+        // 顶层遮挡窗口：cover 策略下，WKWebView 所在的底层窗口保持 alpha=1 正常渲染，
+        // 由这个 normal+1 层级的纯色 UIWindow 把画面盖住；它同时是 key window，阻止触摸落到下层。
+        coverWindow.rootViewController = coverVC
+        coverVC.view.backgroundColor = .black
+        coverWindow.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 1)
+        coverWindow.isHidden = true
+        if !config.coverLabel.isEmpty {
+            let label = UILabel()
+            label.text = config.coverLabel
+            label.textColor = UIColor(white: 1.0, alpha: 0.35)
+            label.font = .systemFont(ofSize: 13, weight: .regular)
+            label.textAlignment = .center
+            label.translatesAutoresizingMaskIntoConstraints = false
+            coverVC.view.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.centerXAnchor.constraint(equalTo: coverVC.view.centerXAnchor),
+                label.bottomAnchor.constraint(equalTo: coverVC.view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
+            ])
+            coverLabel = label
+        }
+
+        // 画中画：AVSampleBufferDisplayLayer 挂在 webView 下面一层（用户看不见），定时喂 webView 的实时帧。
+        pip = PipBroadcaster(host: self)
+        pip.attach(to: rootVC.view)
+
         // 保持亮屏，防止前台自动锁屏（iOS 切后台仍然会被系统挂起，隐形模式必须保持 App 在前台）
         UIApplication.shared.isIdleTimerDisabled = true
         _ = setWindowMode(currentWindowMode, fullscreen: config.fullscreen)
+        if config.pipKeepAlive {
+            pip.enable(autoStart: config.pipAutoStart)
+        }
         beginIdleWatch()
     }
 
@@ -211,6 +244,10 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
 
     func applicationWillResignActive() {
         NSLog("[m7a-ios-host] resign active")
+        // 即将切后台：先把画中画拉起来（startPictureInPicture 只能在 App 仍处于活跃状态时调用）。
+        if config.pipKeepAlive && config.pipAutoStart && currentWindowMode == "stealth" {
+            _ = pip.start()
+        }
     }
 
     func applicationDidEnterBackground() {
@@ -262,8 +299,8 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         case "stealth":
             currentWindowMode = "stealth"
             closeAllPopups()
-            // 低于 normal 层级：不会盖住系统弹出框；同 App 也没有别的可见窗口。
-            window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue - 1)
+            restoreBrightness()
+            let useAlpha = (config.stealthStrategy == "alpha")
             window.isHidden = false
             window.makeKeyAndVisible()
             window.frame = CGRect(
@@ -272,9 +309,22 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
                 width: CGFloat(config.stealthWidth),
                 height: CGFloat(config.stealthHeight)
             )
-            window.alpha = CGFloat(max(0.001, min(1.0, config.stealthAlpha)))
             window.isUserInteractionEnabled = false
             window.backgroundColor = .black
+            if useAlpha {
+                // 备选（macOS 同款）：近透明窗口，靠 alpha 隐藏。
+                coverWindow.isHidden = true
+                window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue - 1)
+                window.alpha = CGFloat(max(0.001, min(1.0, config.stealthAlpha)))
+            } else {
+                // 默认 cover 策略：底层窗口 alpha=1 完全正常渲染，由顶层纯色 UIWindow 挡住画面。
+                window.windowLevel = .normal
+                window.alpha = 1.0
+                coverWindow.frame = windowScene.coordinateSpace.bounds
+                coverWindow.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 1)
+                coverWindow.isHidden = false
+                coverWindow.makeKeyAndVisible()
+            }
             if config.dimBrightness {
                 dimScreen()
             }
@@ -284,6 +334,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
 
         default:
             currentWindowMode = "visible"
+            coverWindow.isHidden = true
             restoreBrightness()
             window.windowLevel = .normal
             window.isHidden = false
@@ -338,6 +389,11 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
             "profileKey": "ios-webkit",
             "ownerPid": 0,
             "alpha": Double(window.alpha),
+            "stealthStrategy": config.stealthStrategy,
+            "coverVisible": !coverWindow.isHidden,
+            "pipActive": pip.isActive,
+            "pipFeeding": pip.isFeeding,
+            "pipPossible": pip.status()["possible"] ?? false,
         ]
     }
 
@@ -699,6 +755,53 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         }
     }
 
+    // MARK: - Picture in Picture（保活 + 实时进度）
+
+    @discardableResult
+    func startPiP() -> [String: Any] {
+        return pip.start()
+    }
+
+    @discardableResult
+    func stopPiP() -> [String: Any] {
+        return pip.stop()
+    }
+
+    func pipStatus() -> [String: Any] {
+        return pip.status()
+    }
+
+    /// 画中画喂帧用：优先从 <video> 元素抓实时帧（后台也能取到内容），失败退回 WKWebView 快照。
+    func snapshotImageForPiP() async -> UIImage? {
+        let payload = await captureFrame(crop: [0.0, 0.0, 1.0, 1.0], format: "jpeg", quality: config.pipQuality, method: "2d")
+        if case .binary(let data, _, _) = payload, let image = UIImage(data: data) {
+            return image
+        }
+        return await takeSnapshotImage()
+    }
+
+    func takeSnapshotImage() async -> UIImage? {
+        do {
+            return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<UIImage, Error>) in
+                webView.takeSnapshot(with: nil) { img, err in
+                    if let err {
+                        cont.resume(throwing: err)
+                    } else if let img {
+                        cont.resume(returning: img)
+                    } else {
+                        cont.resume(throwing: NSError(
+                            domain: "M7AWebKit",
+                            code: -5,
+                            userInfo: [NSLocalizedDescriptionKey: "empty_snapshot"]
+                        ))
+                    }
+                }
+            }
+        } catch {
+            return nil
+        }
+    }
+
     // MARK: - Clipboard / Cookies / Quit
 
     func setClipboard(_ text: String) -> [String: Any] {
@@ -746,6 +849,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         guard !isQuitting else { return }
         isQuitting = true
         idleTimer?.invalidate()
+        pip.shutdown()
         closeAllPopups()
 
         Task { @MainActor in
