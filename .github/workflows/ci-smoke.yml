@@ -1,0 +1,55 @@
+name: ci-smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ci-smoke.yml'
+permissions:
+  contents: write
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe runner
+        run: |
+          set -x
+          uname -a
+          nproc
+          free -h
+          df -h /
+          python3 --version
+          node --version
+          git --version
+          cmake --version
+          ninja --version
+          clang --version || true
+          swift --version || true
+          pkg-config --version || true
+      - name: Report to ci-results
+        run: |
+          mkdir -p /tmp/report
+          {
+            echo "runner: $(uname -a)"
+            echo "cpus: $(nproc)"
+            free -h
+            df -h /
+            python3 --version
+            node --version
+            git --version
+            cmake --version
+            ninja --version
+            clang --version || true
+            swift --version || true
+            pkg-config --version || true
+          } > /tmp/report/smoke.txt
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git checkout --orphan ci-results
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          mkdir -p ci-results
+          cp /tmp/report/smoke.txt ci-results/smoke.txt
+          git add ci-results/smoke.txt
+          git commit -m "ci smoke results" || true
+          git push --force origin HEAD:ci-results
