@@ -58,8 +58,8 @@ _tv.update({
     "MACHDEP": "ios",
     "PYTHONFRAMEWORKPREFIX": _TARGET,
     "PYTHONFRAMEWORK": "Python",
-    "CC": os.path.join(_HERE, "..", "toolchain", "ios-clang24"),
-    "CXX": os.path.join(_HERE, "..", "toolchain", "ios-clang++24"),
+    "CC": os.path.join(_HERE, "..", "..", "toolchain", "ios-clang24"),
+    "CXX": os.path.join(_HERE, "..", "..", "toolchain", "ios-clang++24"),
 })
 
 def _get_config_vars(*args):
