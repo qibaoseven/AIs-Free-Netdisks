@@ -1,1 +1,1 @@
-full launch trace + app icon + debug view build 2026-12-27T06:07:27Z
+race both platforms + linux macro fix 2026-12-27T06:21:15Z
