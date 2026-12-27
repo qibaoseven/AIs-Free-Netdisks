@@ -1,0 +1,7 @@
+version: 1
+bundleID: top.m7a.M7AWebViewHost
+product: M7AWebViewHost
+infoPath: Support/Info.plist
+resources:
+  - Resources/webkit_bridge.js
+skipLSP: true
