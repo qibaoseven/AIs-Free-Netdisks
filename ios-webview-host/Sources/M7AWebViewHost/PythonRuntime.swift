@@ -39,16 +39,21 @@ final class PythonRuntime: ObservableObject {
         if state == .starting || state == .ready { completion?(); return }
         state = .starting
         lastError = ""
+        LaunchTrace.trace("PythonRuntime.start scheduled")
         queue.async {
+            LaunchTrace.trace("PythonRuntime.start queue begin")
             let root = Bundle.main.resourceURL ?? Bundle.main.bundleURL
             let runtime = root.appendingPathComponent("python-runtime").path
             let src = root.appendingPathComponent("m7a-src").path
             let pyLib = runtime + "/lib/python3.15"
             let searchPaths = [pyLib, pyLib + "/lib-dynload", pyLib + "/site-packages", src].joined(separator: ":")
             let bootstrapFile = src + "/m7a_ios.py"
+            LaunchTrace.trace("PythonRuntime: m7a_py_init begin runtime=\(runtime) src=\(src)")
             let rc = m7a_py_init(runtime, searchPaths, bootstrapFile)
+            LaunchTrace.trace("PythonRuntime: m7a_py_init returned rc=\(rc)")
             if rc != 0 {
                 let msg = String(cString: m7a_py_last_error())
+                LaunchTrace.trace("PythonRuntime: init FAILED: \(msg)")
                 DispatchQueue.main.async {
                     self.state = .failed
                     self.lastError = msg
@@ -57,7 +62,9 @@ final class PythonRuntime: ObservableObject {
                 }
                 return
             }
+            LaunchTrace.trace("PythonRuntime: init OK; calling bootstrap")
             let boot = PythonRuntime.callOnCurrentThread("bootstrap", "{}")
+            LaunchTrace.trace("PythonRuntime: bootstrap returned ok=\(boot.ok) err=\(boot.error ?? "")")
             DispatchQueue.main.async {
                 self.state = .ready
                 self.consumeBootstrap(boot)
@@ -101,7 +108,9 @@ final class PythonRuntime: ObservableObject {
     }
 
     private static func callOnCurrentThreadRaw(_ payload: String) -> CallResult {
+        LaunchTrace.trace("PythonRuntime.call raw begin len=\(payload.count) prefix=\(String(payload.prefix(80)))")
         guard let cstr = m7a_py_call(payload) else {
+            LaunchTrace.trace("PythonRuntime.call raw returned NULL: \(String(cString: m7a_py_last_error()))")
             return CallResult(ok: false, result: nil, error: String(cString: m7a_py_last_error()), stdout: "", stderr: "")
         }
         defer { m7a_py_free(cstr) }

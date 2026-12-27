@@ -210,6 +210,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     private var isLayingOutWebView = false
 
     init(config: HostConfig, windowScene: UIWindowScene) {
+        LaunchTrace.trace("IOSWebCloudHost.init: begin mode=\(config.mode) debug=\(config.debugView) dim=\(config.dimBrightness) pip=\(config.pipKeepAlive) audio=\(config.silentAudioKeepAlive) loc=\(config.locationKeepAlive)")
         self.config = config
         self.windowScene = windowScene
         self.currentWindowMode = (config.mode == "visible") ? "visible" : "stealth"
@@ -219,6 +220,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
             height: CGFloat(max(240.0, config.stealthHeight))
         )
 
+        LaunchTrace.trace("host init: WKWebViewConfiguration begin")
         let wvConfig = WKWebViewConfiguration()
         if config.ephemeral {
             wvConfig.websiteDataStore = .nonPersistent()
@@ -250,10 +252,13 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         ))
         wvConfig.userContentController = ucc
 
+        LaunchTrace.trace("host init: creating WKWebView")
         self.webView = WKWebView(frame: .zero, configuration: wvConfig)
+        LaunchTrace.trace("host init: WKWebView created; creating UIWindows")
         self.window = UIWindow(windowScene: windowScene)
         self.coverWindow = UIWindow(windowScene: windowScene)
         super.init()
+        LaunchTrace.trace("host init: super.init done")
 
         window.rootViewController = rootVC
         rootVC.view.backgroundColor = .black
@@ -297,18 +302,27 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         }
 
         // 画中画：AVSampleBufferDisplayLayer 挂在 webView 下面一层（用户看不见），定时喂 webView 的实时帧。
+        LaunchTrace.trace("host init: PipBroadcaster init begin")
         pip = PipBroadcaster(host: self)
+        LaunchTrace.trace("host init: PipBroadcaster created; attach")
         pip.attach(to: rootVC.view)
 
         // 保持亮屏，防止前台自动锁屏（iOS 切后台仍然会被系统挂起，隐形模式必须保持 App 在前台）
         UIApplication.shared.isIdleTimerDisabled = true
+        LaunchTrace.trace("host init: setWindowMode begin")
         _ = setWindowMode(currentWindowMode, fullscreen: config.fullscreen)
+        LaunchTrace.trace("host init: setWindowMode done")
         if config.pipKeepAlive {
+            LaunchTrace.trace("host init: pip.enable begin")
             pip.enable(autoStart: config.pipAutoStart)
+            LaunchTrace.trace("host init: pip.enable done")
         }
         // 无声音频 + 粗定位保活（与画中画独立，可叠加）
+        LaunchTrace.trace("host init: keepAlive.start begin")
         keepAlive.start(config: config)
+        LaunchTrace.trace("host init: keepAlive.start done")
         beginIdleWatch()
+        LaunchTrace.trace("IOSWebCloudHost.init: complete")
     }
 
     private static func loadBridgeSource() -> String {
@@ -322,6 +336,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     // MARK: - Lifecycle
 
     func start() {
+        LaunchTrace.trace("host.start -> navigate url=\(config.url)")
         _ = navigate(urlString: config.url)
     }
 
@@ -413,6 +428,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     @discardableResult
     func setWindowMode(_ mode: String, fullscreen: Bool? = nil) -> [String: Any] {
         let target = (mode == "stealth") ? "stealth" : "visible"
+        LaunchTrace.trace("setWindowMode(\(mode)) debug=\(debugViewEnabled) current=\(currentWindowMode)")
         currentWindowMode = target
         if debugViewEnabled {
             // 调试视图优先：保持页面 1280×720 逻辑尺寸，只把宿主窗口提到主线 UI 之上。
@@ -481,6 +497,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         window.layoutIfNeeded()
         layoutWebContent()
         persistSessionFile()
+        LaunchTrace.trace("applyNormalWindowMode(\(target)) complete frame=\(window.frame) bounds=\(rootVC.view.bounds)")
     }
 
     // MARK: - Debug View（把隐藏网页重新显示给用户）
@@ -497,6 +514,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
             } else {
                 applyNormalWindowMode(currentWindowMode)
             }
+            LaunchTrace.trace("debugView -> \(enabled ? "enabled" : "disabled")")
             NSLog("[m7a-ios-host] debug view %@", enabled ? "enabled" : "disabled")
         } else if enabled {
             applyDebugPresentation()
@@ -623,7 +641,9 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
 
     @discardableResult
     func navigate(urlString: String) -> [String: Any] {
+        LaunchTrace.trace("navigate -> \(urlString)")
         guard let url = URL(string: urlString) else {
+            LaunchTrace.trace("navigate invalid url")
             return ["ok": false, "error": "invalid_url"]
         }
         let prevCommitSeq = navCommitSeq
@@ -636,6 +656,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         } else {
             webView.load(URLRequest(url: url))
         }
+        LaunchTrace.trace("navigate load issued")
         return [
             "ok": true,
             "url": urlString,
@@ -664,6 +685,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         webContentCrashCount += 1
         renderGone = true
         loginFrameInfo = nil
+        LaunchTrace.trace("webViewWebContentProcessDidTerminate count=\(webContentCrashCount)")
         NSLog("[m7a-ios-host] WARNING: WebContent process terminated (count=%d)", webContentCrashCount)
     }
 
@@ -672,6 +694,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
             navCommitSeq += 1
             renderGone = false
             loginFrameInfo = nil
+            LaunchTrace.trace("webView didCommit seq=\(navCommitSeq) url=\(webView.url?.absoluteString ?? "")")
         }
     }
 
@@ -679,6 +702,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         if webView === self.webView {
             navFinishSeq += 1
             renderGone = false
+            LaunchTrace.trace("webView didFinish seq=\(navFinishSeq) title=\(webView.title ?? "") url=\(webView.url?.absoluteString ?? "")")
             if currentWindowMode == "stealth" {
                 Task { @MainActor in
                     _ = await self.evalJS("window.__m7aWebKitBridge && window.__m7aWebKitBridge.setBackgroundMute(true)")
@@ -691,6 +715,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         if webView === self.webView {
             navErrorSeq += 1
             lastNavError = error.localizedDescription
+            LaunchTrace.trace("webView didFail seq=\(navErrorSeq): \(error.localizedDescription)")
         }
     }
 
@@ -698,6 +723,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         if webView === self.webView {
             navErrorSeq += 1
             lastNavError = error.localizedDescription
+            LaunchTrace.trace("webView didFailProvisional seq=\(navErrorSeq): \(error.localizedDescription)")
         }
     }
 

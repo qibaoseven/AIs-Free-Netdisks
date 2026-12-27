@@ -29,6 +29,7 @@ final class LocalControlServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "top.m7a.ios.host.http", qos: .userInitiated, attributes: .concurrent)
 
     init(port: UInt16, authToken: String, bindHost: String, host: IOSWebCloudHost) throws {
+        LaunchTrace.trace("LocalControlServer.init begin port=\(port) bind=\(bindHost)")
         self.authToken = authToken
         self.bindHost = bindHost
         self.host = host
@@ -71,10 +72,13 @@ final class LocalControlServer: @unchecked Sendable {
         }
         self.listenFD = fd
         self.port = UInt16(bigEndian: boundAddr.sin_port)
+        LaunchTrace.trace("LocalControlServer.init complete boundPort=\(self.port) fd=\(fd)")
     }
 
     func start() {
+        LaunchTrace.trace("LocalControlServer.start queue schedule")
         queue.async { [weak self] in
+            LaunchTrace.trace("LocalControlServer accept loop started")
             guard let self else { return }
             while true {
                 var clientAddr = sockaddr_in()
