@@ -249,48 +249,94 @@ final class AppEnvironment: ObservableObject {
         running = true
         runProgress = 0
         for t in list { phases[t] = .queued }
+        currentTaskID = list.count == 1 ? list[0] : nil
         log("开始运行 \(list.count) 个任务：\(list.map { taskName($0) }.joined(separator: "、"))", .section)
         let token = config.token
         let port = Int(boundPort)
         runTask = Task { [weak self] in
             guard let self else { return }
-            var okCount = 0
-            for (idx, tid) in list.enumerated() {
-                if Task.isCancelled { break }
-                self.currentTaskID = tid
-                self.phases[tid] = .running
-                self.log("▶ \(self.taskName(tid))", .section)
-                let res = await self.pythonCall("run_tasks", ["port": port, "token": token, "tasks": [tid]])
-                for chunk in [res.stdout ?? "", res.stderr ?? ""] where !chunk.isEmpty {
-                    self.log(chunk, res.ok ? .python : .warning)
+            let resp = await self.pythonCall("run_tasks", ["port": port, "token": token, "tasks": list])
+            let isAsync = (resp.result as? [String: Any])?["async"] as? Bool ?? false
+            if resp.ok && isAsync {
+                var lastSeq = 0
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    if Task.isCancelled { break }
+                    let stResp = await self.pythonCall("run_status", ["since": lastSeq])
+                    guard stResp.ok, let st = stResp.result as? [String: Any] else { continue }
+                    if let logs = st["logs"] as? [[String: Any]] {
+                        for item in logs {
+                            let seq = item["seq"] as? Int ?? 0
+                            if seq > lastSeq { lastSeq = seq }
+                            let msg = item["msg"] as? String ?? ""
+                            let lvlStr = item["level"] as? String ?? "info"
+                            let lvl: LogLine.Level = lvlStr == "error" ? .error : (lvlStr == "warning" ? .warning : (lvlStr == "success" ? .success : .python))
+                            self.log(msg, lvl)
+                        }
+                    }
+                    if let cur = st["current_task"] as? String, !cur.isEmpty {
+                        self.currentTaskID = cur
+                        for t in list where self.phases[t] == .queued { self.phases[t] = .running }
+                    }
+                    if let done = st["done_count"] as? Int {
+                        self.runProgress = min(1.0, Double(done) / Double(max(1, list.count)))
+                    }
+                    let isRunning = st["running"] as? Bool ?? false
+                    if !isRunning {
+                        let results = st["results"] as? [[String: Any]] ?? []
+                        var map: [String: Bool] = [:]
+                        for r in results {
+                            if let tid = r["task_id"] as? String { map[tid] = (r["ok"] as? Bool) ?? false }
+                        }
+                        let overall = st["ok"] as? Bool ?? false
+                        var okCount = 0
+                        for t in list {
+                            let ok = map[t] ?? overall
+                            self.phases[t] = ok ? .done : .failed
+                            if ok { okCount += 1 }
+                        }
+                        self.runProgress = 1.0
+                        if !overall, let err = st["error"] as? String, !err.isEmpty {
+                            self.log("失败：\(err)", .error)
+                        }
+                        self.log("本次运行结束：\(okCount)/\(list.count) 成功", overall ? .section : .error)
+                        break
+                    }
                 }
-                if res.ok {
-                    self.phases[tid] = .done
-                    okCount += 1
-                    self.log("✔ \(self.taskName(tid)) 完成", .success)
+                if Task.isCancelled {
+                    self.log("已停止运行", .warning)
+                }
+            } else {
+                // 同步回退路径（兼容旧版 Python 桥）
+                for chunk in [resp.stdout ?? "", resp.stderr ?? ""] where !chunk.isEmpty {
+                    self.log(chunk, resp.ok ? .python : .warning)
+                }
+                if resp.ok {
+                    for t in list { self.phases[t] = .done }
+                    self.runProgress = 1.0
+                    self.log("✔ 任务完成", .success)
                 } else {
-                    self.phases[tid] = .failed
-                    self.log("✘ \(self.taskName(tid)) 失败：\(res.error?.split(separator: "\n").last.map(String.init) ?? "未知错误")", .error)
+                    for t in list { self.phases[t] = .failed }
+                    self.log("✘ 任务失败：\(resp.error?.split(separator: "\n").last.map(String.init) ?? "未知错误")", .error)
                 }
-                self.runProgress = Double(idx + 1) / Double(list.count)
             }
             self.currentTaskID = nil
             self.running = false
-            if Task.isCancelled {
-                self.log("已停止运行", .warning)
-            } else {
-                self.log("本次运行结束：\(okCount)/\(list.count) 成功", .section)
-            }
         }
     }
 
     func stop() {
         guard running else { return }
-        runTask?.cancel()
-        for (k, v) in phases where v == .running || v == .queued { phases[k] = .idle }
-        currentTaskID = nil
-        running = false
-        log("正在停止…", .warning)
+        log("正在请求停止…（等待当前动作安全中断）", .warning)
+        python.call("stop_tasks", [:]) { [weak self] r in
+            guard let self else { return }
+            if r.ok {
+                // 继续由 runTask 的轮询循环报告最终状态
+            } else {
+                let msg = (r.result as? [String: Any])?["error"] as? String ?? r.error ?? "未知错误"
+                self.log("停止指令发送失败：\(msg)", .error)
+            }
+        }
     }
 
     // MARK: 保活与宿主控制
