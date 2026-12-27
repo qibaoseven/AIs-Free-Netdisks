@@ -108,7 +108,7 @@ class RapidOCR:
             arr = np.stack([arr] * 3, axis=-1)
         return np.ascontiguousarray(arr[..., :3])
 
-    def _to_png(self, img):
+    def _to_image_bytes(self, img):
         import numpy as np
         from PIL import Image
 
@@ -118,13 +118,17 @@ class RapidOCR:
             arr = self.load_img(img)
             im = Image.fromarray(arr)
         buf = io.BytesIO()
-        im.save(buf, format="PNG")
+        try:
+            im.save(buf, format="JPEG", quality=90)
+        except Exception:
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
         return buf.getvalue()
 
     def _run_image(self, img):
-        png = self._to_png(img)
+        image_bytes = self._to_image_bytes(img)
         payload = {
-            "image_base64": base64.b64encode(png).decode("ascii"),
+            "image_base64": base64.b64encode(image_bytes).decode("ascii"),
             "languages": ["zh-Hans", "en-US"],
         }
         data = _host_request("/ocr", payload)
