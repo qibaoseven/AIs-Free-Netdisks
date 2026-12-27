@@ -100,6 +100,7 @@ if git clone --depth 1 --filter=blob:none --sparse "$M7A_REPO" "$SRC/repo" 2>/de
   fi
   git -C "$SRC/repo" sparse-checkout set module tasks utils assets/config assets/cloud assets/model assets/locales assets/images assets/audio assets/logo assets/agent assets/screenshot assets/app >/dev/null 2>&1 || true
   for d in module tasks utils; do [ -d "$SRC/repo/$d" ] && cp -R "$SRC/repo/$d" "$APP/Resources/m7a-src/$d"; done
+  for f in main.py dynamic_guide.py; do [ -f "$SRC/repo/$f" ] && cp "$SRC/repo/$f" "$APP/Resources/m7a-src/$f"; done
   mkdir -p "$APP/Resources/m7a-src/assets"
   for d in config cloud model locales; do [ -d "$SRC/repo/assets/$d" ] && cp -R "$SRC/repo/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
 else
@@ -108,10 +109,14 @@ else
   curl -fSL --retry 3 -o "$SRC/m7a.tar.gz" "https://codeload.github.com/moesnow/March7thAssistant/tar.gz/refs/heads/$M7A_REF"
   tar -xzf "$SRC/m7a.tar.gz" -C "$SRC/x" --strip-components=1
   for d in module tasks utils; do [ -d "$SRC/x/$d" ] && cp -R "$SRC/x/$d" "$APP/Resources/m7a-src/$d"; done
+  for f in main.py dynamic_guide.py; do [ -f "$SRC/x/$f" ] && cp "$SRC/x/$f" "$APP/Resources/m7a-src/$f"; done
   mkdir -p "$APP/Resources/m7a-src/assets"
   for d in config cloud model locales images audio logo agent screenshot app; do [ -d "$SRC/x/assets/$d" ] && cp -R "$SRC/x/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
 fi
 cp "$APP/Python/m7a_ios.py" "$APP/Resources/m7a-src/m7a_ios.py"
+if [ ! -f "$APP/Resources/m7a-src/main.py" ]; then
+  echo "[prepare] ERROR: March7thAssistant main.py missing after copy"; ls "$APP/Resources/m7a-src"; exit 1
+fi
 # iOS 适配补丁：config 默认 webkit、cloud_webkit 附着 App 内置 WKWebView 宿主、不退出 App
 if [ -f "$ROOT/ci/patches/m7a-ios.patch" ]; then
   echo "[prepare] applying March7thAssistant iOS patch (WKWebView host attach)"
