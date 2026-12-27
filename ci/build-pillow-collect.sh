@@ -97,6 +97,8 @@ export IOS_HOST_PYTHON="$VENV/bin/python"
 export PATH="$CIENV/bin:$IOROOT/toolchain:$PATH"
 export IOS_CC_REAL="$IOROOT/toolchain/ios-clang24"
 export CC="$CIENV/bin/ios-cc" CXX="$CIENV/bin/ios-cc"
+# target sysconfig may bake a local-only llvm-ar path; use host binutils ar for Mach-O archives
+export AR=ar RANLIB=ranlib
 export LDSHARED="$CIENV/bin/ios-cc -dynamiclib -F$IOROOT/dist/python -framework Python"
 export JPEG_ROOT="$JPEG_PREFIX" ZLIB_ROOT="$IOS_SDK/usr"
 export CFLAGS="-O2 -I$JPEG_PREFIX/include -I$IOS_SDK/usr/include"
