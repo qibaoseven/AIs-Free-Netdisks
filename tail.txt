@@ -1,0 +1,300 @@
+  557 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  558 |                   const &, false, true,
+      |                   ~~~~~~~~~~~~~~~~~~~~~
+  559 |                   const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:560:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  560 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  561 |                   const &, true, false,
+      |                   ~~~~~~~~~~~~~~~~~~~~~
+  562 |                   const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:563:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  563 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  564 |                   const &, true, true,
+      |                   ~~~~~~~~~~~~~~~~~~~~
+  565 |                   const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:563:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  563 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  564 |                   const &, true, true,
+      |                   ~~~~~~~~~~~~~~~~~~~~
+  565 |                   const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:569:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  569 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  570 |                   false, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:571:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  571 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  572 |                   true, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:573:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  573 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  574 |                   true, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:573:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  573 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, const &, &&,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  574 |                   true, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:578:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  578 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  579 |                   false, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:580:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  580 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  581 |                   true, false, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:582:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  582 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  583 |                   true, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:582:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  582 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, const &,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  583 |                   true, true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:587:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  587 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, &&, false,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  588 |                   true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:589:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  589 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, &&, true,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  590 |                   false, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:591:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  591 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, &&, true,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  592 |                   true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:508:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  508 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:591:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  591 |   ABSL_INTERNAL_X(insert_or_assign, insert_or_assign_hint_impl, &&, &&, true,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  592 |                   true, const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:510:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  510 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)))                        \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:618:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  618 |   ABSL_INTERNAL_X(try_emplace, try_emplace_impl, const &, true);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:610:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  610 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                          \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:620:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  620 |   ABSL_INTERNAL_X(try_emplace, try_emplace_impl, &&, true);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:610:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  610 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                          \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:623:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  623 |   ABSL_INTERNAL_X(try_emplace, try_emplace_hint_impl, const &, true,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  624 |                   const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:610:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  610 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                          \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:627:3: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  627 |   ABSL_INTERNAL_X(try_emplace, try_emplace_hint_impl, &&, true,
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  628 |                   const_iterator(hint) ABSL_INTERNAL_COMMA);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:610:47: note: expanded from macro 'ABSL_INTERNAL_X'
+  610 |           ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this)),                          \
+      |                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:637:63: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  637 |       const key_arg<K> &k ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(this))
+      |                                                               ^~~~
+../../deps/v8/third_party/abseil-cpp/absl/container/internal/btree_container.h:647:7: warning: 'lifetime_capture_by(this)' is deprecated; use 'lifetime_capture_by_this' instead [-Wdeprecated-attributes]
+  647 |       this)) ABSL_ATTRIBUTE_LIFETIME_BOUND {
+      |       ^~~~
+88 warnings generated.
+[1922/1965] CC obj/deps/cares/src/lib/util/cares.ares_uri.o
+[1923/1965] CXX obj/src/crypto/node_base.crypto_kmac.o
+In file included from <built-in>:547:
+<command line>:24:9: warning: 'NODE_PLATFORM' macro redefined [-Wmacro-redefined]
+   24 | #define NODE_PLATFORM "darwin"
+      |         ^
+<command line>:11:9: note: previous definition is here
+   11 | #define NODE_PLATFORM "ios"
+      |         ^
+1 warning generated.
+[1924/1965] CXX obj/src/crypto/node_base.crypto_mac.o
+In file included from <built-in>:547:
+<command line>:24:9: warning: 'NODE_PLATFORM' macro redefined [-Wmacro-redefined]
+   24 | #define NODE_PLATFORM "darwin"
+      |         ^
+<command line>:11:9: note: previous definition is here
+   11 | #define NODE_PLATFORM "ios"
+      |         ^
+1 warning generated.
+[1925/1965] CXX obj/src/crypto/node_base.crypto_turboshake.o
+In file included from <built-in>:547:
+<command line>:24:9: warning: 'NODE_PLATFORM' macro redefined [-Wmacro-redefined]
+   24 | #define NODE_PLATFORM "darwin"
+      |         ^
+<command line>:11:9: note: previous definition is here
+   11 | #define NODE_PLATFORM "ios"
+      |         ^
+1 warning generated.
+[1926/1965] CXX obj/src/crypto/node_base.crypto_context.o
+FAILED: [code=1] obj/src/crypto/node_base.crypto_context.o 
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-native/toolchain/ios-clang++24 -MMD -MF obj/src/crypto/node_base.crypto_context.o.d -D_GLIBCXX_USE_CXX11_ABI=1 -D_FILE_OFFSET_BITS=64 -DNODE_OPENSSL_CONF_NAME=nodejs_conf -DICU_NO_USER_DATA_OVERRIDE -D__STDC_FORMAT_MACROS -D_DARWIN_USE_64_BIT_INODE=1 -DOPENSSL_NO_PINSHARED -DOPENSSL_THREADS -DOPENSSL_NO_ASM '-DNODE_ARCH="arm64"' '-DNODE_PLATFORM="ios"' -DNODE_WANT_INTERNALS=1 -DNAPI_EXPERIMENTAL=1 -DNODE_API_EXPERIMENTAL_NO_WARNING=1 -DV8_DEPRECATION_WARNINGS=1 '-DNODE_OPENSSL_SYSTEM_CERT_PATH=""' -DSQLITE_ENABLE_SESSION -DHAVE_INSPECTOR=1 -D__POSIX__ -DNODE_USE_V8_PLATFORM=1 '-DNODE_V8_OPTIONS="--jitless"' -DNODE_BUNDLED_ZLIB -DNODE_BUNDLED_ZSTD '-DNODE_PLATFORM="darwin"' -DHAVE_OPENSSL=1 -DHAVE_AMARO=1 -DHAVE_SQLITE=1 -DHAVE_FFI=1 -DNODE_SHARED_FFI=0 -DXXH_NAMESPACE=ZSTD_ -DZSTD_MULTITHREAD -DZSTD_DISABLE_ASM -DHWY_BROKEN_TARGETS=HWY_ALL_SVE -DFFI_STATIC_BUILD -DNCRYPTO_BSSL_LIBDECREPIT_MISSING=1 '-DOPENSSL_API_COMPAT=(OPENSSL_CONFIGURED_API<30000?OPENSSL_CONFIGURED_API:30000)' -DOPENSSL_NO_DEPRECATED -D_LARGEFILE_SOURCE -DNGHTTP2_STATICLIB -DNDEBUG -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_BUILDING_OPENSSL -DOPENSSL_PIC -I../../src -I../../deps/postject -Igen -Igen/include -Igen/src -I../../deps/v8/third_party/simdutf -I../../deps/v8/third_party/fp16/src/include -I../../deps/v8/third_party/highway/src -I../../deps/v8/third_party/abseil-cpp -I../../deps/googletest/include -I../../deps/histogram/src -I../../deps/histogram/include -I../../deps/nbytes/include -I../../deps/libffi/include -Igen/libffi -I../../deps/inspector_protocol -Igen/inspector-generated-output-root/include -I../../deps/ncrypto -I../../deps/v8/include -I../../deps/zlib -I../../deps/llhttp/include -I../../deps/cares/include -I../../deps/uv/include -I../../deps/uvwasi/include -I../../deps/nghttp2/lib/includes -I../../deps/ada -I../../deps/merve -I../../deps/simdjson -I../../deps/brotli/c/include -I../../deps/sqlite -I../../deps/zstd/lib -I../../deps/openssl/openssl/include -I../../deps/openssl/openssl/crypto/include -I../../deps/openssl/config/archs/linux-x86_64/no-asm/include -I../../deps/openssl/config/archs/linux-x86_64/no-asm -Wall -Wextra -Wno-unused-parameter -pthread -Wall -Wextra -Wno-unused-parameter -fno-strict-aliasing -Werror=unused-result -Werror=undefined-inline -Werror=extra-semi -Werror=ctad-maybe-unsupported -Wno-error=deprecated-declarations -mbranch-protection=standard -O1 -fno-omit-frame-pointer -fno-rtti -fno-exceptions -fno-strict-aliasing -std=gnu++20  -c ../../src/crypto/crypto_context.cc -o obj/src/crypto/node_base.crypto_context.o
+In file included from <built-in>:547:
+<command line>:24:9: warning: 'NODE_PLATFORM' macro redefined [-Wmacro-redefined]
+   24 | #define NODE_PLATFORM "darwin"
+      |         ^
+<command line>:11:9: note: previous definition is here
+   11 | #define NODE_PLATFORM "ios"
+      |         ^
+../../src/crypto/crypto_context.cc:341:43: error: use of undeclared identifier 'kSecTrustSettingsApplication'
+  341 |   if (CFDictionaryContainsKey(trust_dict, kSecTrustSettingsApplication)) {
+      |                                           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:350:43: error: use of undeclared identifier 'kSecTrustSettingsPolicyString'
+  350 |   if (CFDictionaryContainsKey(trust_dict, kSecTrustSettingsPolicyString)) {
+      |                                           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:358:43: error: use of undeclared identifier 'kSecTrustSettingsPolicy'
+  358 |   if (CFDictionaryContainsKey(trust_dict, kSecTrustSettingsPolicy)) {
+      |                                           ^~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:360:42: error: use of undeclared identifier 'kSecTrustSettingsPolicy'
+  360 |         CFDictionaryGetValue(trust_dict, kSecTrustSettingsPolicy)));
+      |                                          ^~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:380:31: error: use of undeclared identifier 'kSecTrustSettingsResultTrustRoot'
+  380 |   int trust_settings_result = kSecTrustSettingsResultTrustRoot;
+      |                               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:381:43: error: use of undeclared identifier 'kSecTrustSettingsResult'; did you mean 'SecTrustGetTrustResult'?
+  381 |   if (CFDictionaryContainsKey(trust_dict, kSecTrustSettingsResult)) {
+      |                                           ^~~~~~~~~~~~~~~~~~~~~~~
+      |                                           SecTrustGetTrustResult
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci-env/sdk/iPhoneOS26.5.sdk/System/Library/Frameworks/Security.framework/Headers/SecTrust.h:474:10: note: 'SecTrustGetTrustResult' declared here
+  474 | OSStatus SecTrustGetTrustResult(SecTrustRef trust,
+      |          ^
+../../src/crypto/crypto_context.cc:381:7: error: no matching function for call to 'CFDictionaryContainsKey'
+  381 |   if (CFDictionaryContainsKey(trust_dict, kSecTrustSettingsResult)) {
+      |       ^~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci-env/sdk/iPhoneOS26.5.sdk/System/Library/Frameworks/CoreFoundation.framework/Headers/CFDictionary.h:476:9: note: candidate function not viable: no known conversion from 'OSStatus (SecTrustRef _Nonnull, SecTrustResultType * _Nonnull)' (aka 'int (struct __SecTrust * _Nonnull, enum SecTrustResultType * _Nonnull)') to 'const void *' for 2nd argument
+  476 | Boolean CFDictionaryContainsKey(CFDictionaryRef theDict, const void *key);
+      |         ^                                                ~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:384:46: error: use of undeclared identifier 'kSecTrustSettingsResult'; did you mean 'SecTrustGetTrustResult'?
+  384 |             CFDictionaryGetValue(trust_dict, kSecTrustSettingsResult)));
+      |                                              ^~~~~~~~~~~~~~~~~~~~~~~
+      |                                              SecTrustGetTrustResult
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci-env/sdk/iPhoneOS26.5.sdk/System/Library/Frameworks/Security.framework/Headers/SecTrust.h:474:10: note: 'SecTrustGetTrustResult' declared here
+  474 | OSStatus SecTrustGetTrustResult(SecTrustRef trust,
+      |          ^
+../../src/crypto/crypto_context.cc:384:13: error: no matching function for call to 'CFDictionaryGetValue'
+  384 |             CFDictionaryGetValue(trust_dict, kSecTrustSettingsResult)));
+      |             ^~~~~~~~~~~~~~~~~~~~
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci-env/sdk/iPhoneOS26.5.sdk/System/Library/Frameworks/CoreFoundation.framework/Headers/CFDictionary.h:514:13: note: candidate function not viable: no known conversion from 'OSStatus (SecTrustRef _Nonnull, SecTrustResultType * _Nonnull)' (aka 'int (struct __SecTrust * _Nonnull, enum SecTrustResultType * _Nonnull)') to 'const void *' for 2nd argument
+  514 | const void *CFDictionaryGetValue(CFDictionaryRef theDict, const void *key);
+      |             ^                                             ~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:403:32: error: use of undeclared identifier 'kSecTrustSettingsResultDeny'; did you mean 'kSecTrustResultDeny'?
+  403 |   if (trust_settings_result == kSecTrustSettingsResultDeny) {
+      |                                ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                                kSecTrustResultDeny
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci-env/sdk/iPhoneOS26.5.sdk/System/Library/Frameworks/Security.framework/Headers/SecTrust.h:93:5: note: 'kSecTrustResultDeny' declared here
+   93 |     kSecTrustResultDeny  CF_ENUM_AVAILABLE(10_3, 2_0) = 3,
+      |     ^
+../../src/crypto/crypto_context.cc:420:38: error: use of undeclared identifier 'kSecTrustSettingsResultTrustRoot'
+  420 |     return (trust_settings_result == kSecTrustSettingsResultTrustRoot ||
+      |                                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:421:38: error: use of undeclared identifier 'kSecTrustSettingsResultTrustAsRoot'
+  421 |             trust_settings_result == kSecTrustSettingsResultTrustAsRoot)
+      |                                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:427:36: error: use of undeclared identifier 'kSecTrustSettingsResultTrustAsRoot'
+  427 |   return (trust_settings_result == kSecTrustSettingsResultTrustAsRoot)
+      |                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:504:9: error: use of undeclared identifier 'kSecTrustSettingsDomainUser'
+  504 |        {kSecTrustSettingsDomainUser, kSecTrustSettingsDomainAdmin}) {
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/crypto/crypto_context.cc:504:38: error: use of undeclared identifier 'kSecTrustSettingsDomainAdmin'
+  504 |        {kSecTrustSettingsDomainUser, kSecTrustSettingsDomainAdmin}) {
+      |                                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning and 15 errors generated.
+[1927/1965] CXX obj/src/crypto/node_base.crypto_spkac.o
+In file included from <built-in>:547:
+<command line>:24:9: warning: 'NODE_PLATFORM' macro redefined [-Wmacro-redefined]
+   24 | #define NODE_PLATFORM "darwin"
+      |         ^
+<command line>:11:9: note: previous definition is here
+   11 | #define NODE_PLATFORM "ios"
+      |         ^
+1 warning generated.
+[1928/1965] CXX obj/src/crypto/node_base.crypto_random.o
+In file included from <built-in>:547:
+<command line>:24:9: warning: 'NODE_PLATFORM' macro redefined [-Wmacro-redefined]
+   24 | #define NODE_PLATFORM "darwin"
+      |         ^
+<command line>:11:9: note: previous definition is here
+   11 | #define NODE_PLATFORM "ios"
+      |         ^
+1 warning generated.
+[1929/1965] CXX obj/src/crypto/node_base.crypto_rsa.o
+In file included from <built-in>:547:
+<command line>:24:9: warning: 'NODE_PLATFORM' macro redefined [-Wmacro-redefined]
+   24 | #define NODE_PLATFORM "darwin"
+      |         ^
+<command line>:11:9: note: previous definition is here
+   11 | #define NODE_PLATFORM "ios"
+      |         ^
+1 warning generated.
+ninja: build stopped: subcommand failed.
