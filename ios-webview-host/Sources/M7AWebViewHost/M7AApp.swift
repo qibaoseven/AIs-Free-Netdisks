@@ -136,7 +136,7 @@ struct PadSidebar: View {
         HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.brand).frame(width: 46, height: 46)
-                Image(systemName: "sparkles").font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
+                Image("Mascot").resizable().scaledToFit().frame(width: 34, height: 40)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("三月七小助手").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.label)

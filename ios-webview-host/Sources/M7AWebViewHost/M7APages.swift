@@ -36,7 +36,7 @@ struct OverviewPage: View {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.22)).frame(width: 54, height: 54)
-                    Image(systemName: "sparkles").font(.system(size: 24, weight: .bold)).foregroundStyle(Color.white)
+                    Image("Mascot").resizable().scaledToFit().frame(width: 40, height: 46)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("三月七小助手").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Color.white)

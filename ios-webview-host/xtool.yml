@@ -4,6 +4,7 @@ product: M7AWebViewHost
 infoPath: Support/Info.plist
 resources:
   - Resources/webkit_bridge.js
+  - Resources/Assets.xcassets
   - Resources/python-runtime
   - Resources/m7a-src
 skipLSP: true
