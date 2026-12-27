@@ -6,3 +6,5 @@
 [pytorch fix prepare heredoc delimiter 2026-12-27T09:03:34Z]
 
 [pytorch use ninja generator 2026-12-27T09:05:40Z]
+
+[pytorch fix ninja PATH 2026-12-27T09:07:37Z]

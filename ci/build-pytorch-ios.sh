@@ -9,6 +9,20 @@ PATCH="$ROOT/ci/patches/pytorch-$VER-ios.patch"
 JOBS="${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 mkdir -p "$WORK"
 
+# Make sure Homebrew-provided build tools are on PATH (macOS runners vary).
+if command -v brew >/dev/null 2>&1; then
+  export PATH="$(brew --prefix 2>/dev/null)/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+fi
+for p in "$(command -v brew >/dev/null 2>&1 && brew --prefix ninja 2>/dev/null || true)/bin"; do
+  [ -d "$p" ] && export PATH="$p:$PATH"
+done
+echo "ninja: $(command -v ninja || echo NOT_FOUND)"
+if ! command -v ninja >/dev/null 2>&1; then
+  brew install ninja || true
+  [ -x "$(brew --prefix 2>/dev/null)/bin/ninja" ] && export PATH="$(brew --prefix)/bin:$PATH"
+fi
+command -v ninja || { echo "ERROR: ninja not found on PATH=$PATH" >&2; exit 1; }
+
 echo "=== host ==="
 sw_vers || true
 xcodebuild -version || true
@@ -59,7 +73,7 @@ fi
 cd "$BUILD_ROOT"
 
 echo "=== cmake configure PyTorch $VER iOS arm64 (Metal ON, LITE=$LITE, JOBS=$JOBS) ==="
-cmake -G Ninja "$PVDIR" \
+cmake -G Ninja -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" "$PVDIR" \
   -DCMAKE_INSTALL_PREFIX="$INSTALL_PREFIX" \
   -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DBUILD_SHARED_LIBS=OFF \
