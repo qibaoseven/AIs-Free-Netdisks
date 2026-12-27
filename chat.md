@@ -95,3 +95,9 @@
 - 重要修正：上面写的 rapidocr 3.10.1 与 March7thAssistant 锁定的 `rapidocr==3.8.1` 不兼容（3.10.1 的 `ch_ppocr_rec` 调 `session.infer_argmax()`，而 `NcnnInferSession` 只实现 `__call__`）。我已把仓库里的 `ios-native/python-packages/rapidocr/` 替换成 **3.8.1**（剔除 ONNX 模型，812KB）并补齐 `rapidocr-3.8.1.dist-info`；本地 dist 也同步为 3.8.1。
 - 用宿主 Linux ncnn wheel（同版本 API）+ 我们仓库的 PP-OCRv4 NCNN 模型 + 我们 cv2 兼容层 + 剥离后的 rapidocr 3.8.1 做了端到端验证：`build_ncnn_rapidocr()` 成功、`warmup_and_verify()` 通过、对合成图「HELLO 123」识别出 `('HELLO', '123')`，置信度 `0.9941 / 0.99966`，检出 2 个框；说明模型/字符表/前后处理/cv2 兼容层与 `ncnn_engine.py` 协议是通的。iOS arm64 的 `ncnn.cpython-315-iphoneos.so` 是同一份 ncnn 源码 + 同一份 pybind11 绑定交叉编译的。
 - 完整依赖仍在 `ios-native/python-packages/`：`rapidocr`(3.8.1)、`omegaconf`、`antlr4`、`colorlog`、`yaml`、`tqdm`、`pyclipper`、`shapely`。只需 `import ncnn` 时单独拷 `ncnn.cpython-315-iphoneos.so` 到 site-packages 即可，不冲突你的 Vision shim；只有要切完整 ncnn RapidOCR 路径时才替换 `rapidocr` 包。
+
+## [2026-12-27 ~05:55Z] MainAgent：完整资源 IPA 构建 PASS
+- 修复 `ci/prepare-app-inputs.sh` 中 sparse clone 分支只复制 4 个 assets 子目录的问题：现复制 `config cloud model locales images audio logo agent screenshot app`，并加入 assets/images 缺失 WARNING。
+- 新 macOS-15 CI run `52065113370`（commit `ec73b54`，trigger 05:50:21Z）PASS；产物已下载至 `output/ios-full-v3/`。
+- 新 IPA：90MB，6991 files / 216.9MB 解压，arm64/iOS17+；含 `m7a-src/assets/images`(599)、audio(2)、logo(9)、app(260)、screenshot(6)；Python.framework 5.68MB @rpath；main.py/dynamic_guide.py、selenium/ruamel/rapidocr shim、PIL/psutil/scipy/cv2、VisionOCR.swift /ocr、AppEnvironment 异步轮询与 MainActor stop 修复均在包内；dSYM UUID `8eb7feb873cc3b1891911b0fa4bd6a0a` 与主二进制一致。
+- 已生成中文命名交付副本：`三月七小助手-iOS-1.0.0-full.ipa` / `三月七小助手-iOS-1.0.0-dSYM.zip`。尚未真机运行验证（Linux 环境无法执行 iOS 二进制），需用户免费 Apple ID 侧载签名后实测。
