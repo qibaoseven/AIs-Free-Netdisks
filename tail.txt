@@ -1,0 +1,300 @@
+SwiftDriverJobDiscovery normal arm64 Compiling AppDelegate.swift, AppEnvironment.swift, BackgroundKeepAlive.swift, CloudWebHost.swift, HostConfig.swift, LocalControlServer.swift, M7AApp.swift, M7APages.swift, PipBroadcaster.swift, PythonRuntime.swift, SceneDelegate.swift, VisionOCR.swift (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+
+SwiftDriver\ Compilation\ Requirements M7AWebViewHost normal arm64 com.apple.xcode.tools.swift.compiler (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name M7AWebViewHost -O -whole-module-optimization -enforce-exclusivity\=checked @/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios17.0 -g -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos -F /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos -c -num-threads 3 -Xcc -ivfsstatcache -Xcc /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/C/com.apple.DeveloperTools/16.4-16F6/Xcode/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/M7AWebViewHost-generated-files.hmap -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/M7AWebViewHost-own-target-headers.hmap -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/M7AWebViewHost-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/M7AWebViewHost-project-headers.hmap -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/include -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Sources/PyBridge/include -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Vendor/python/include/python3.15 -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost-Swift.h -import-objc-header /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Sources/M7AWebViewHost/M7AWebViewHost-Bridging-Header.h -pch-output-dir /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/SharedPrecompiledHeaders -working-directory /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host -no-emit-module-separately-wmo
+
+SwiftMergeGeneratedHeaders /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/DerivedSources/M7AWebViewHost-Swift.h /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost-Swift.h (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost-Swift.h -o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/DerivedSources/M7AWebViewHost-Swift.h
+
+Copy /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/arm64-apple-ios.swiftmodule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftmodule (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftmodule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/arm64-apple-ios.swiftmodule
+
+Copy /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/arm64-apple-ios.swiftdoc /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftdoc (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftdoc /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/arm64-apple-ios.swiftdoc
+
+Copy /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.abi.json (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.abi.json /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/arm64-apple-ios.abi.json
+
+Copy /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftsourceinfo (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftsourceinfo /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo
+
+ScanDependencies /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Sources/PyBridge/PyBridge.c normal arm64 c com.apple.compilers.llvm.clang.1_0.compiler (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    
+    Using response file: /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp
+    
+    builtin-ScanDependencies -o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.o.scan -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -x c -ivfsstatcache /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/C/com.apple.DeveloperTools/16.4-16F6/Xcode/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -fmessage-length\=0 -fdiagnostics-show-note-include-stack -fmacro-backtrace-limit\=0 -fno-color-diagnostics -fmodules-prune-interval\=86400 -fmodules-prune-after\=345600 -fbuild-session-file\=/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -fmodules-validate-once-per-build-session -Wnon-modular-include-in-framework-module -Werror\=non-modular-include-in-framework-module -Wno-trigraphs -Wno-missing-field-initializers -Wno-missing-prototypes -Werror\=return-type -Wdocumentation -Wunreachable-code -Wquoted-include-in-framework-header -Werror\=deprecated-objc-isa-usage -Werror\=objc-root-class -Wno-missing-braces -Wparentheses -Wswitch -Wunused-function -Wno-unused-label -Wno-unused-parameter -Wunused-variable -Wunused-value -Wempty-body -Wuninitialized -Wconditional-uninitialized -Wno-unknown-pragmas -Wno-shadow -Wno-four-char-constants -Wno-conversion -Wconstant-conversion -Wint-conversion -Wbool-conversion -Wenum-conversion -Wno-float-conversion -Wnon-literal-null-conversion -Wobjc-literal-conversion -Wshorten-64-to-32 -Wpointer-sign -Wno-newline-eof -Wno-implicit-fallthrough -fstrict-aliasing -Wdeprecated-declarations -Wno-sign-conversion -Winfinite-recursion -Wcomma -Wblock-capture-autoreleasing -Wstrict-prototypes -Wno-semicolon-before-method-body -Wunguarded-availability @/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp -MMD -MT dependencies -MF /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.d --serialize-diagnostics /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.dia -c /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Sources/PyBridge/PyBridge.c -o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.o
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdbool-6I8YRYDH2BQ7ZPQQM58HMST8X.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdbool-6I8YRYDH2BQ7ZPQQM58HMST8X.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdarg-ABF4U1GC3KBBDK3LOOSGZKQ71.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdarg-ABF4U1GC3KBBDK3LOOSGZKQ71.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_iso646-CX1MY89LAH9IOYY1FAVKIS4EG.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_iso646-CX1MY89LAH9IOYY1FAVKIS4EG.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/os_availability_internal-E5VQ3ULB546UW9BLCYR35FI44.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/os_availability_internal-E5VQ3ULB546UW9BLCYR35FI44.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_fenv-CD4S9HOYCJ5RVBOLNDVFVT1T.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_fenv-CD4S9HOYCJ5RVBOLNDVFVT1T.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/ptrcheck-31GLSXLUCOQQ120N6ZEVO259C.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/ptrcheck-31GLSXLUCOQQ120N6ZEVO259C.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_float-DGOY6N9IBYSG37V66SYTRLXRZ.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_float-DGOY6N9IBYSG37V66SYTRLXRZ.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stddef-18RG0RKDXYBP3Z5BRRTL2GQXI.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stddef-18RG0RKDXYBP3Z5BRRTL2GQXI.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/os_availability-DIGX23K7TJEG9XCONR2RYOX90.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/os_availability-DIGX23K7TJEG9XCONR2RYOX90.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/TargetConditionals-95ZT9IH8GLJ8ZO7X854NXCUVG.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/TargetConditionals-95ZT9IH8GLJ8ZO7X854NXCUVG.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_float-D0L0BGCMQBWYHPK8XMEKDHXJE.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_float-D0L0BGCMQBWYHPK8XMEKDHXJE.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/DarwinFoundation-8WCZMS7O94GH3974PPH1YUJCQ.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/DarwinFoundation-8WCZMS7O94GH3974PPH1YUJCQ.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_time-2T9HSSFPAZNH3EEBQWKQFK7B.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_time-2T9HSSFPAZNH3EEBQWKQFK7B.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/runetype-BROF9VVFVO1FBPGZ4U8QBN8SL.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/runetype-BROF9VVFVO1FBPGZ4U8QBN8SL.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/uuid-EYRWSUZP0WG0ZLVG5X1RK3953.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/uuid-EYRWSUZP0WG0ZLVG5X1RK3953.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_assert-5WZLG1GV5WQ8T9O2IVLO4MCSD.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_assert-5WZLG1GV5WQ8T9O2IVLO4MCSD.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_useconds_t-7WD9F2OMKRJGRDPX4TTZH4OG8.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_useconds_t-7WD9F2OMKRJGRDPX4TTZH4OG8.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_limits-7R19QDCMBIPFZMP1LC2L12MWB.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_limits-7R19QDCMBIPFZMP1LC2L12MWB.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_math-2D6RF9VFRJGFVYYXPX0S8YSCH.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_math-2D6RF9VFRJGFVYYXPX0S8YSCH.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_setjmp-AI4C2GI2ESFWBO30HBG5BCQ2F.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_setjmp-AI4C2GI2ESFWBO30HBG5BCQ2F.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_stdint-BFZKXGXUSXBU2HRIOMX8ONBB1.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_stdint-BFZKXGXUSXBU2HRIOMX8ONBB1.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_limits-BHRQKSQKWFEN5V9LQJKUMZ6BW.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_limits-BHRQKSQKWFEN5V9LQJKUMZ6BW.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_ctype-E882YFV8MXN4VUGNA4CR9004L.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_ctype-E882YFV8MXN4VUGNA4CR9004L.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_complex-11HCSOBBDLOO2FA4TV6WPP6IO.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_complex-11HCSOBBDLOO2FA4TV6WPP6IO.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_errno-EN5RXP4XQMK6JM8VASMWFTFVQ.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_errno-EN5RXP4XQMK6JM8VASMWFTFVQ.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_strings-EKKATSDKFXYEKI43NUZ1S6BAU.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_strings-EKKATSDKFXYEKI43NUZ1S6BAU.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/__wctype-ELF687SPO5PA7O44T1CZ34VXL.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/__wctype-ELF687SPO5PA7O44T1CZ34VXL.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdint-17ABVMGZ0ISD0KM157MPLBFE4.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdint-17ABVMGZ0ISD0KM157MPLBFE4.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_locale-AMIULJC1CHORSDOJAIXBVMHHG.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_locale-AMIULJC1CHORSDOJAIXBVMHHG.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_wctype-CBXDL8IO3P2YU5RKZO342RB6E.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_wctype-CBXDL8IO3P2YU5RKZO342RB6E.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdatomic-4RGAH1ABD7RYPJS5HJAHPQJ6U.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_stdatomic-4RGAH1ABD7RYPJS5HJAHPQJ6U.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_inttypes-AQH6RW0JB9KY2IKX570K3R9CW.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_inttypes-AQH6RW0JB9KY2IKX570K3R9CW.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/xlocale-A2BC740SEY80AEGX5OQHK282I.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/xlocale-A2BC740SEY80AEGX5OQHK282I.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/netinet_in-3J2TQOVOLM5DJ8X3M2380O1OR.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/netinet_in-3J2TQOVOLM5DJ8X3M2380O1OR.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_tgmath-2OLM3IR2IBFW5WZ3IEHN6OM6S.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_tgmath-2OLM3IR2IBFW5WZ3IEHN6OM6S.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_sys_select-CCCJNI40MFIHH8EX9QMCSMK70.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_sys_select-CCCJNI40MFIHH8EX9QMCSMK70.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/mach-MOD6BZSAOUU8WW7WL5CDCXMD.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/mach-MOD6BZSAOUU8WW7WL5CDCXMD.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_inttypes-7M5H1N2N7LBAA211YWMQF7CPY.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_inttypes-7M5H1N2N7LBAA211YWMQF7CPY.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/alloca-AXFSW7FK3JY65HAOVDHUCS490.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/alloca-AXFSW7FK3JY65HAOVDHUCS490.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_types-AQJB166K7BMS14HD2Q8J1C2VO.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_types-AQJB166K7BMS14HD2Q8J1C2VO.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_tgmath-7BTQUTADARW3XKY9JBJHRGF39.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_Builtin_tgmath-7BTQUTADARW3XKY9JBJHRGF39.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/nl_types-47U33K7402UJZBECA6SVTSQUB.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/nl_types-47U33K7402UJZBECA6SVTSQUB.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_time-657WFVI9G23OA6UZT4822ZO5L.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_time-657WFVI9G23OA6UZT4822ZO5L.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_resource-NTG4FF7R7OEH9MA948SJY8CS.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_resource-NTG4FF7R7OEH9MA948SJY8CS.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_string-2AKAIFCA8JWIPRY4S1MZ1C9NJ.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_string-2AKAIFCA8JWIPRY4S1MZ1C9NJ.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_signal-DTV52DGPRZISZ766FEE5FDQC0.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_signal-DTV52DGPRZISZ766FEE5FDQC0.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_stdio-626NCV4XWUGHTI27BYRB2ERJG.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_stdio-626NCV4XWUGHTI27BYRB2ERJG.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/gethostuuid-61V6VGQU91K0MC7Q1LMAB3UYS.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/gethostuuid-61V6VGQU91K0MC7Q1LMAB3UYS.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_select-2LD8DE20GJUBF9OLH1MIWBF5P.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_select-2LD8DE20GJUBF9OLH1MIWBF5P.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/pthread-CWA7KEUQBHMJO135DXVF8I2VZ.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/pthread-CWA7KEUQBHMJO135DXVF8I2VZ.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_wchar-DBDO1HA2I3J4OWXOEXJD1M4VY.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_wchar-DBDO1HA2I3J4OWXOEXJD1M4VY.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/unistd-CJUUDIFKMVKIMXG39E88BFHL0.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/unistd-CJUUDIFKMVKIMXG39E88BFHL0.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_wait-BXIHL9P711T0Z9XRK6AY6M5VP.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/sys_wait-BXIHL9P711T0Z9XRK6AY6M5VP.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_stdlib-AQ6N1MDWZUO3S2R0ONJ5IA617.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/_stdlib-AQ6N1MDWZUO3S2R0ONJ5IA617.scan
+
+PrecompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/Darwin-5J22ISY2VTES4U9HAMWOYGU9N.scan
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-precompileModule /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/ExplicitPrecompiledModules/Darwin-5J22ISY2VTES4U9HAMWOYGU9N.scan
+
+CompileC /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Sources/PyBridge/PyBridge.c normal arm64 c com.apple.compilers.llvm.clang.1_0.compiler (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    
+    Using response file: /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp
+    
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -x c -ivfsstatcache /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/C/com.apple.DeveloperTools/16.4-16F6/Xcode/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -fmessage-length\=0 -fdiagnostics-show-note-include-stack -fmacro-backtrace-limit\=0 -fno-color-diagnostics -fmodules-prune-interval\=86400 -fmodules-prune-after\=345600 -fbuild-session-file\=/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -fmodules-validate-once-per-build-session -Wnon-modular-include-in-framework-module -Werror\=non-modular-include-in-framework-module -Wno-trigraphs -Wno-missing-field-initializers -Wno-missing-prototypes -Werror\=return-type -Wdocumentation -Wunreachable-code -Wquoted-include-in-framework-header -Werror\=deprecated-objc-isa-usage -Werror\=objc-root-class -Wno-missing-braces -Wparentheses -Wswitch -Wunused-function -Wno-unused-label -Wno-unused-parameter -Wunused-variable -Wunused-value -Wempty-body -Wuninitialized -Wconditional-uninitialized -Wno-unknown-pragmas -Wno-shadow -Wno-four-char-constants -Wno-conversion -Wconstant-conversion -Wint-conversion -Wbool-conversion -Wenum-conversion -Wno-float-conversion -Wnon-literal-null-conversion -Wobjc-literal-conversion -Wshorten-64-to-32 -Wpointer-sign -Wno-newline-eof -Wno-implicit-fallthrough -fstrict-aliasing -Wdeprecated-declarations -Wno-sign-conversion -Winfinite-recursion -Wcomma -Wblock-capture-autoreleasing -Wstrict-prototypes -Wno-semicolon-before-method-body -Wunguarded-availability @/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/7187679823f38a2a940e0043cdf9d637-common-args.resp -MMD -MT dependencies -MF /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.d --serialize-diagnostics /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.dia -c /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Sources/PyBridge/PyBridge.c -o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/PyBridge.o
+
+Ld /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/M7AWebViewHost normal (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -Os -L/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/EagerLinkingTBDs/Release-iphoneos -L/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos -F/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/EagerLinkingTBDs/Release-iphoneos -F/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos -filelist /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.LinkFileList -Xlinker -rpath -Xlinker @executable_path/Frameworks -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost_lto.o -Xlinker -dependency_info -Xlinker /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.swiftmodule -F/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/Vendor/python -framework Python -lz -lexpat -lsqlite3 -lbz2 -llzma -liconv -o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/M7AWebViewHost
+
+CopySwiftLibs /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/M7AWebViewHost --scan-folder /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/Frameworks --scan-folder /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/PlugIns --scan-folder /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/SystemExtensions --scan-folder /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/Extensions --platform iphoneos --toolchain /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name M7AWebViewHost --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 17.0 --bundle-identifier top.m7a.M7AWebViewHost --output /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app --target-triple arm64-apple-ios17.0 --binary-file /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/M7AWebViewHost --dependency-file /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost_dependency_info.dat --stringsdata-file /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.SwiftFileList --metadata-file-list /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/M7AWebViewHost.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/M7AWebViewHost.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/Objects-normal/arm64/M7AWebViewHost.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-27 06:12:09.838 appintentsmetadataprocessor[2373:10408] Starting appintentsmetadataprocessor export
+2026-12-27 06:12:09.848 appintentsmetadataprocessor[2373:10408] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+GenerateDSYMFile /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app.dSYM /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/M7AWebViewHost (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/M7AWebViewHost -o /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app.dSYM
+
+AppIntentsSSUTraining (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/Info.plist --temp-dir-path /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/ssu --bundle-id top.m7a.M7AWebViewHost --product-path /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app --extracted-metadata-path /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app/Metadata.appintents --metadata-file-list /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/obj/M7AWebViewHost.build/Release-iphoneos/M7AWebViewHost.build/M7AWebViewHost.DependencyMetadataFileList --archive-ssu-assets
+2026-12-27 06:12:09.885 appintentsnltrainingprocessor[2375:10414] Parsing options for appintentsnltrainingprocessor
+2026-12-27 06:12:09.886 appintentsnltrainingprocessor[2375:10414] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-RegisterExecutionPolicyException /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app
+
+Validate /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    builtin-validationUtility /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app -infoplist-subpath Info.plist
+warning: All interface orientations must be supported unless the app requires full screen. (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+
+Touch /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app (in target 'M7AWebViewHost' from project 'M7AWebViewHost')
+    cd /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host
+    /usr/bin/touch -c /Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ios-webview-host/build/Release-iphoneos/M7AWebViewHost.app
+
+** BUILD SUCCEEDED **
+
