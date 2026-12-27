@@ -99,11 +99,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
+        LaunchTrace.trace("sceneWillEnterForeground")
         host?.applicationDidBecomeActive()
         bringMainFrontIfNeeded()
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        LaunchTrace.trace("sceneDidBecomeActive")
         bringMainFrontIfNeeded()
     }
 
@@ -117,10 +119,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillResignActive(_ scene: UIScene) {
+        LaunchTrace.trace("sceneWillResignActive")
         host?.applicationWillResignActive()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        LaunchTrace.trace("sceneDidEnterBackground")
         NSLog("[m7a-ios-host] WARNING: app entered background; iOS suspends the app and the cloud game will stall")
         host?.applicationDidEnterBackground()
     }

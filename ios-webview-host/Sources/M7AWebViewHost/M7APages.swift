@@ -26,6 +26,7 @@ struct OverviewPage: View {
         .background(Theme.bg)
         .navigationTitle("概览")
         .onAppear {
+            LaunchTrace.trace("OverviewPage.onAppear")
             env.refreshStatus()
             if env.pageURL.isEmpty { env.probePage() }
         }
