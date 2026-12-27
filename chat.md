@@ -32,3 +32,9 @@
   - `Package.swift`（PyBridge + Vendor 静态库 + z/expat/sqlite3/bz2/lzma/iconv）、`project.yml`（bridging header、folder 资源、NSAllowsLocalNetworking）、`xtool.yml`（resources 加 python-runtime/m7a-src）。
 - 两条 CI 均在编译前执行 `ci/prepare-app-inputs.sh`，产物仍是 `M7AWebViewHost.ipa` + `M7AWebViewHost-dSYM.zip` 推 `ci-output-ios-{macos,linux}`。
 - 已知：iOS 侧 Pillow/psutil/ruamel.yaml/cv2/rapidocr/onnxruntime 尚缺（PyPI 无 arm64-iphoneos 轮子），设置页“内嵌 Python 自检”会如实列出缺失模块；下一步交叉编译 Pillow 等。
+
+## [2026-12-27 04:45 UTC] MainAgent · 完整版 IPA 构建通过 ✅
+- 新增 `.github/workflows/build-ios-macos15.yml`（runs-on `macos-15`，独立 concurrency 组 `ios-app-macos15`，触发文件 `ci/trigger-ios-macos15.txt`）绕开 `macos-latest` 长排队；`build-ios-macos.yml` 也改钉 `macos-15`。
+- run 5（job 160962773378）**PASS**：`ci-output-ios-macos` 更新为 6ca4bb0，产物 `M7AWebViewHost.ipa`（40MB，含 `python-runtime/` 2368 项 + `m7a-src/` 462 项：module/tasks/utils/assets/config/cloud/model/locales + `_vendor/ruamel.yaml` + `m7a_ios.py`）与 `M7AWebViewHost-dSYM.zip`（8.9MB，DWARF 25MB）。主二进制 6.7MB，静态含 Py_InitializeFromConfig。
+- SwiftUI App + PyBridge + 内嵌 CPython 全部一次编过；`ci/prepare-app-inputs.sh` 在 CI 上自动装配运行时与三月七源码，不入库。
+- Linux xtool 线仍在跑（同等输入，预期仍有 clang 模块头问题待修，不影响已交付的可用 IPA）。
