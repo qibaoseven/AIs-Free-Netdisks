@@ -179,3 +179,51 @@
  
  /* Define to 1 if you have the <sys/select.h> header file. */
  #define HAVE_SYS_SELECT_H 1
+--- a/src/crypto/crypto_context.cc
++++ b/src/crypto/crypto_context.cc
+@@ -23,6 +23,7 @@
+ #include <openssl/x509v3.h>
+ #ifdef __APPLE__
+ #include <Security/Security.h>
++#include <TargetConditionals.h>
+ #endif
+ 
+ #ifdef _WIN32
+@@ -334,6 +335,7 @@
+ // See https://chromium.googlesource.com/chromium/src/+/HEAD/LICENSE for
+ // details.
+ #ifdef __APPLE__
++#if !TARGET_OS_IPHONE
+ TrustStatus IsTrustDictionaryTrustedForPolicy(CFDictionaryRef trust_dict,
+                                               bool is_self_issued) {
+   // Trust settings may be scoped to a single application
+@@ -453,6 +455,8 @@
+   return TrustStatus::UNSPECIFIED;
+ }
+ 
++#endif  // !TARGET_OS_IPHONE
++
+ bool IsCertificateTrustValid(SecCertificateRef ref) {
+   SecTrustRef sec_trust = nullptr;
+   CFMutableArrayRef subj_certs =
+@@ -493,6 +497,12 @@
+ }
+ 
+ bool IsCertificateTrustedForPolicy(X509* cert, SecCertificateRef ref) {
++#if TARGET_OS_IPHONE
++  (void)cert;
++  // The iOS SDK does not expose SecTrustSettings; evaluate the certificate
++  // against the system trust store directly.
++  return IsCertificateTrustValid(ref);
++#else
+   OSStatus err;
+ 
+   bool trust_evaluated = false;
+@@ -537,6 +547,7 @@
+     }
+   }
+   return false;
++#endif  // TARGET_OS_IPHONE
+ }
+ 
+ // Checks if a certificate has expired.
