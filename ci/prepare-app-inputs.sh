@@ -80,6 +80,13 @@ if fetch_ci_file ci-output-psutil psutil.tar.gz "$WORK/wheels/psutil.tar.gz"; th
 else
   echo "[prepare] WARNING: ci-output-psutil/psutil.tar.gz not available yet"
 fi
+# cv2 compatibility layer（纯 Python，NumPy/SciPy/Pillow 后端；无需编译）
+if [ -d "$ROOT/ios-native/python-packages/cv2" ]; then
+  echo "[prepare] installing cv2 compatibility layer"
+  rm -rf "$SITE/cv2" "$SITE/cv2-4.13.0.92.dist-info"
+  cp -R "$ROOT/ios-native/python-packages/cv2" "$SITE/cv2"
+  cp -R "$ROOT/ios-native/python-packages/cv2-4.13.0.92.dist-info" "$SITE/" 2>/dev/null || true
+fi
 ls "$SITE" | head -30
 
 ls "$APP/Resources/python-runtime/lib/python3.15/site-packages" | head -20
