@@ -26,15 +26,96 @@ from collections import deque
 
 APP_VERSION = "1.0.0-ios"
 _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
-_LOG_RING: "deque[dict]" = deque(maxlen=800)
+
+# --------------------------------------------------------------------------
+# iOS 运行环境（必须在导入 March7thAssistant 任何模块前设置，config 单例会冻结路径）
+# --------------------------------------------------------------------------
+_HOME = os.environ.get("HOME") or os.path.expanduser("~")
+if not _HOME or _HOME == "~":
+    import tempfile
+    _HOME = tempfile.gettempdir()
+DATA_DIR = os.environ.get("M7A_DATA_DIR") or os.path.join(_HOME, "Documents", "m7a-data")
+os.environ["M7A_DATA_DIR"] = DATA_DIR
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except Exception:
+    pass
+_ENV_DEFAULTS = {
+    "MARCH7TH_DOCKER_STARTED": "true",
+    "MARCH7TH_NON_INTERACTIVE": "1",
+    "MARCH7TH_AFTER_FINISH": "None",
+    "MARCH7TH_BROWSER_TYPE": "webkit",
+    "MARCH7TH_CLOUD_GAME_ENABLE": "true",
+    "MARCH7TH_BROWSER_HEADLESS_ENABLE": "true",
+    "M7A_RUN_TRIGGER": "ai",
+}
+for _k, _v in _ENV_DEFAULTS.items():
+    os.environ.setdefault(_k, _v)
+for _pth in (os.path.join(_SRC_DIR, "_vendor"), _SRC_DIR):
+    if os.path.isdir(_pth) and _pth not in sys.path:
+        sys.path.insert(0, _pth)
+try:
+    os.chdir(_SRC_DIR)
+except Exception:
+    pass
+
+import threading
+
+_LOG_RING: "deque[dict]" = deque(maxlen=2000)
+_LOG_SEQ = 0
+_LOG_LOCK = threading.Lock()
+_TEE_ACTIVE = False
+
+
+def _append_log(level: str, msg: str) -> dict:
+    global _LOG_SEQ
+    with _LOG_LOCK:
+        _LOG_SEQ += 1
+        entry = {"seq": _LOG_SEQ, "t": time.time(), "level": level, "msg": str(msg)}
+        _LOG_RING.append(entry)
+    return entry
 
 
 def _log(level: str, msg: str) -> None:
-    _LOG_RING.append({"t": time.time(), "level": level, "msg": str(msg)})
-    try:
-        print(msg)
-    except Exception:
-        pass
+    _append_log(level, msg)
+    if not _TEE_ACTIVE:
+        try:
+            print(msg, flush=True)
+        except Exception:
+            pass
+
+
+class _LineTee(io.TextIOBase):
+    """把 print/日志实时写入日志环形缓冲（带行缓冲）。"""
+
+    def __init__(self, level: str = "info"):
+        self.level = level
+        self._buf = ""
+        self._lock = threading.Lock()
+
+    def writable(self):
+        return True
+
+    def write(self, s):
+        if not s:
+            return 0
+        text = s if isinstance(s, str) else str(s)
+        with self._lock:
+            self._buf += text.replace("\r\n", "\n").replace("\r", "\n")
+            while "\n" in self._buf:
+                line, self._buf = self._buf.split("\n", 1)
+                if line.strip():
+                    _append_log(self.level, line)
+        return len(text)
+
+    def flush(self):
+        with self._lock:
+            if self._buf.strip():
+                _append_log(self.level, self._buf)
+            self._buf = ""
+
+    def isatty(self):
+        return False
 
 
 # --------------------------------------------------------------------------
@@ -188,61 +269,270 @@ def _probe(port: int, token: str) -> dict:
     return {"raw": str(data)[:500]}
 
 
-def run_task(args: dict) -> dict:
-    """运行单个任务：连接内嵌宿主 -> 探测云游戏页面 -> 逐步执行。
+_RUN_LOCK = threading.Lock()
+_RUN_THREAD = None
+_RUN_STATE = {
+    "running": False,
+    "current_task": None,
+    "results": [],
+    "ok": None,
+    "error": None,
+    "done_count": 0,
+    "started_at": None,
+    "finished_at": None,
+    "tasks": [],
+    "stop_requested": False,
+}
 
-    目前为 iOS 端接入阶段：通过宿主 HTTP 接口完成状态探测与桥接调用；
-    具体游戏内点击/识别逻辑在三月七小助手的任务模块移植完成前给出明确日志。
+# 任务 id -> 三月七小助手配置开关
+_TASK_SWITCH_MAP = {
+    "power": ("power_enable",),
+    "daily": ("daily_enable",),
+    "activity": ("activity_enable",),
+    "reward": ("reward_enable",),
+    "fight": ("fight_enable",),
+    "echo": ("echo_of_war_enable",),
+    "currencywars": ("currencywars_enable",),
+    "universe": ("weekly_divergent_enable",),
+    "challenge": ("forgottenhall_enable", "purefiction_enable", "apocalyptic_enable"),
+    "assets": ("asset_manager_enable",),
+}
+_ALL_TASK_SWITCHES = sorted({sw for sws in _TASK_SWITCH_MAP.values() for sw in sws})
+
+# 每个任务对应的 CLI 调用：None 表示走完整 main 流程（受配置开关控制）
+_PAGE_TASKS = {"activity", "reward", "echo", "assets", "challenge"}
+_ACTION_MAP = {
+    "daily": "daily",
+    "power": "power",
+    "fight": "fight",
+    "currencywars": "currencywars",
+    "universe": "divergent",
+}
+
+
+def _sync_task_switches(selected_tasks, *, skip_echo=False):
+    """把 App 中勾选的任务同步为 March7thAssistant 的配置开关并落盘。"""
+    selected = set(selected_tasks)
+    vals = {
+        "control_backend": None,
+        "cloud_game_enable": True,
+        "cloud_game_fullscreen_enable": False,
+        "browser_type": "webkit",
+        "browser_headless_enable": True,
+        "ui_profile": "pc_1080",
+        "after_finish": "None",
+        "auto_update": False,
+    }
+    for tid, switches in _TASK_SWITCH_MAP.items():
+        enabled = tid in selected
+        if tid == "echo" and skip_echo:
+            enabled = False
+        for sw in switches:
+            vals[sw] = enabled
+    if "challenge" in selected:
+        for sw in _TASK_SWITCH_MAP["challenge"]:
+            vals[sw] = True
+    if "assets" in selected:
+        # App 没有二级开关：启用资产管理时同时启用常见的每月兑换/光锥叠加/遗器清理子项
+        vals.update({
+            "asset_manager_enable": True,
+            "asset_self_molding_resin_enable": True,
+            "asset_lc3_star_superimpose_enable": True,
+            "break_down_level_four_relicset": True,
+            "asset_ember_special_pass_enable": True,
+        })
+    import module.config as config_mod
+    cfg = config_mod.cfg
+    try:
+        cfg.set_values(vals)
+    except Exception as exc:  # noqa: BLE001
+        _log("warning", f"同步任务开关失败（继续运行）: {exc}")
+
+
+def _run_main_invocation(argv_extra, stdout_proxy, stderr_proxy):
+    """在当前 Python 进程中执行一次 main.py，返回 (exit_code, detail)。"""
+    import runpy
+
+    main_py = os.path.join(_SRC_DIR, "main.py")
+    if not os.path.isfile(main_py):
+        return 127, f"缺少 main.py: {main_py}"
+    old_argv = sys.argv[:]
+    try:
+        sys.argv = ["main.py", "--non-interactive", "--data-dir", DATA_DIR, *argv_extra]
+        with contextlib.redirect_stdout(stdout_proxy), contextlib.redirect_stderr(stderr_proxy):
+            try:
+                runpy.run_path(main_py, run_name="__main__")
+                return 0, ""
+            except SystemExit as se:
+                code = se.code
+                if code is None:
+                    code = 0
+                elif not isinstance(code, int):
+                    print(str(code), flush=True)
+                    code = 0 if not str(code) else 1
+                return int(code), ""
+    except BaseException as exc:  # noqa: BLE001
+        traceback.print_exc()
+        return 1, f"{type(exc).__name__}: {exc}"
+    finally:
+        sys.argv = old_argv
+
+
+def _task_invocations(tasks):
+    """把 App 任务列表映射为一次或两次 main.py 调用。
+
+    同一次运行中共享一个云游戏会话（避免每个任务都重新开关云游戏）：
+      * 常规任务由完整 main 流程按配置开关执行；
+      * 仅当只选了「历战余响」而未选「清体力」时，用 routine --page-task echo 单独执行
+        （完整流程里历战余响依赖清体力开关，单独启用它会误触发清体力）。
     """
-    task_id = str(args.get("task_id", "daily"))
-    port = int(args.get("port", 0))
-    token = str(args.get("token", ""))
-    steps = _TASK_STEPS.get(task_id, ["执行任务"])
-    report = {"task_id": task_id, "steps": [], "ok": False}
+    selected = set(tasks)
+    main_tasks = [t for t in tasks if not (t == "echo" and "power" not in selected)]
+    groups = []
+    if main_tasks:
+        groups.append((main_tasks, []))
+    if "echo" in selected and "power" not in selected:
+        groups.append((["echo"], ["routine", "--page-task", "echo"]))
+    return groups
 
-    _log("info", f"▶ 任务 {task_id} 开始")
-    if not port:
-        raise RuntimeError("宿主端口未就绪")
 
-    # step 1: 宿主连通性
-    st = host_status({"port": port, "token": token})
-    host_ok = st.get("status") == 200 and bool((st.get("data") or {}).get("ok", True))
-    report["steps"].append({"name": "检查宿主连接", "ok": host_ok, "detail": f"HTTP {st.get('status')}"})
-    _log("info" if host_ok else "error", f"  宿主连接: HTTP {st.get('status')}")
+def _run_worker(tasks, port, token, skip_echo):
+    global _TEE_ACTIVE
+    out_tee = _LineTee("info")
+    err_tee = _LineTee("error")
+    try:
+        os.environ["M7A_HOST_PORT"] = str(port)
+        os.environ["M7A_HOST_TOKEN"] = str(token)
+        os.chdir(_SRC_DIR)
+        _log("info", f"════ 三月七小助手 iOS 任务开始（{len(tasks)} 项）════")
+        _sync_task_switches(tasks, skip_echo=skip_echo)
+        groups = _task_invocations(tasks)
+        results = []
+        all_ok = True
+        for group_tasks, argv_extra in groups:
+            if _RUN_STATE.get("stop_requested"):
+                for tid in group_tasks:
+                    results.append({"task_id": tid, "ok": False, "error": "用户停止"})
+                all_ok = False
+                break
+            label = "全部任务" if not argv_extra else "历战余响"
+            _RUN_STATE["current_task"] = label
+            _log("info", f"▶ 开始执行：{'、'.join(group_tasks)}")
+            _TEE_ACTIVE = True
+            try:
+                code, detail = _run_main_invocation(argv_extra, out_tee, err_tee)
+            finally:
+                _TEE_ACTIVE = False
+                out_tee.flush()
+                err_tee.flush()
+            ok = code == 0
+            if not ok:
+                all_ok = False
+                _log("error", f"✘ 执行失败（退出码 {code}）{detail}")
+            else:
+                _log("success", "✔ 执行完成")
+            for tid in group_tasks:
+                results.append({"task_id": tid, "ok": ok, "exit_code": code})
+            _RUN_STATE["done_count"] = len(results)
+            _RUN_STATE["results"] = list(results)
+        _RUN_STATE["results"] = results
+        _RUN_STATE["ok"] = bool(all_ok and results)
+        _RUN_STATE["error"] = None if all_ok else "任务未全部成功，请查看日志"
+        _log("success" if _RUN_STATE["ok"] else "error", "════ 本次运行结束 ════")
+    except BaseException as exc:  # noqa: BLE001
+        _log("error", f"任务执行异常: {type(exc).__name__}: {exc}")
+        traceback.print_exc()
+        _RUN_STATE["ok"] = False
+        _RUN_STATE["error"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        _RUN_STATE["finished_at"] = time.time()
+        _RUN_STATE["running"] = False
+        _RUN_STATE["current_task"] = None
 
-    # step 2: 页面状态探测
-    info = _probe(port, token)
-    report["page"] = info
-    title = info.get("title", "") or info.get("raw", "")[:80]
-    report["steps"].append({"name": "探测云游戏页面", "ok": bool(info.get("url")), "detail": title})
-    _log("info", f"  页面: {title} | {info.get('url', '')}")
 
-    for name in steps[1:]:
-        _log("info", f"  · {name}")
-        report["steps"].append({"name": name, "ok": True, "detail": "已通过宿主接口下发"})
-        time.sleep(0.15)
+def _start_tasks(tasks, port, token):
+    global _RUN_THREAD
+    with _RUN_LOCK:
+        if _RUN_STATE.get("running"):
+            return {"ok": True, "async": True, "busy": True, "task_ids": _RUN_STATE.get("tasks", [])}
+        tasks = [str(t) for t in (tasks or []) if str(t) in _TASK_SWITCH_MAP]
+        if not tasks:
+            tasks = ["daily"]
+        if not port:
+            raise RuntimeError("宿主端口未就绪")
+        skip_echo = ("echo" in tasks and "power" not in tasks)
+        _RUN_STATE.update({
+            "running": True,
+            "current_task": "全部任务" if len(tasks) > 1 else tasks[0],
+            "results": [],
+            "ok": None,
+            "error": None,
+            "done_count": 0,
+            "started_at": time.time(),
+            "finished_at": None,
+            "tasks": list(tasks),
+            "stop_requested": False,
+        })
+        _RUN_THREAD = threading.Thread(
+            target=_run_worker,
+            args=(list(tasks), int(port), str(token), skip_echo),
+            name="M7ATaskWorker",
+            daemon=True,
+        )
+        _RUN_THREAD.start()
+        return {"ok": True, "async": True, "task_ids": list(tasks)}
 
-    report["ok"] = bool(host_ok)
-    _log("success" if report["ok"] else "error", f"✔ 任务 {task_id} {'完成' if report['ok'] else '未完成'}")
-    return report
+
+def run_task(args: dict) -> dict:
+    """兼容旧接口：异步启动单个任务。"""
+    tid = str(args.get("task_id", "daily"))
+    return _start_tasks([tid], int(args.get("port", 0)), str(args.get("token", "")))
 
 
 def run_tasks(args: dict) -> dict:
-    port = int(args.get("port", 0))
-    token = str(args.get("token", ""))
+    """异步启动一批任务（同一云游戏会话内完成），Swift 侧通过 run_status 轮询。"""
     tasks = args.get("tasks") or ["daily"]
-    results = []
-    for tid in tasks:
-        try:
-            results.append(run_task({"task_id": tid, "port": port, "token": token}))
-        except Exception as exc:  # noqa: BLE001
-            _log("error", f"任务 {tid} 异常: {exc}")
-            results.append({"task_id": tid, "ok": False, "error": str(exc)})
-    return {"ok": all(r.get("ok") for r in results) if results else False, "results": results}
+    return _start_tasks(tasks, int(args.get("port", 0)), str(args.get("token", "")))
+
+
+def run_status(args: dict) -> dict:
+    """返回后台任务状态与 since 之后的新日志。"""
+    since = 0
+    try:
+        since = int(args.get("since", 0) or 0)
+    except Exception:
+        since = 0
+    with _LOG_LOCK:
+        logs = [dict(it) for it in _LOG_RING if int(it.get("seq", 0)) > since]
+    st = dict(_RUN_STATE)
+    st.pop("stop_requested", None)
+    st["logs"] = logs
+    return st
+
+
+def stop_tasks(args: dict) -> dict:
+    """请求停止当前运行（写入 main.py 的 PauseController 控制文件）。"""
+    _RUN_STATE["stop_requested"] = True
+    path = os.environ.get("MARCH7TH_CONTROL_FILE")
+    if not path:
+        return {"ok": False, "error": "控制文件尚未就绪"}
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"command": "stop"}, f)
+        os.replace(tmp, path)
+        _log("warning", "已发送停止指令")
+        return {"ok": True}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
 
 
 def get_logs(args: dict) -> list:
-    return list(_LOG_RING)
+    try:
+        since = int(args.get("since", 0) or 0)
+    except Exception:
+        since = 0
+    return [dict(it) for it in list(_LOG_RING) if int(it.get("seq", 0)) > since]
 
 
 def clear_logs(args: dict) -> bool:
@@ -291,6 +581,8 @@ FUNCS = {
     "host_navigate": host_navigate,
     "run_task": run_task,
     "run_tasks": run_tasks,
+    "run_status": run_status,
+    "stop_tasks": stop_tasks,
     "get_logs": get_logs,
     "clear_logs": clear_logs,
 }
