@@ -50,6 +50,13 @@ if [ ! -f third_party/fmt/CMakeLists.txt ] || [ ! -f third_party/pybind11/CMakeL
     git submodule update --init --recursive --jobs 4
   fi
 fi
+# Eigen is NOT a git submodule in PyTorch v2.8.0; its tools/optional_submodules.py checks out tag 3.4.0.
+if [ ! -f third_party/eigen/blas/single.cpp ]; then
+  echo "=== checkout Eigen $(cat third_party/eigen_pin.txt) ==="
+  rm -rf third_party/eigen
+  git clone --depth 1 --branch "$(cat third_party/eigen_pin.txt)" https://gitlab.com/libeigen/eigen.git third_party/eigen
+fi
+[ -f third_party/eigen/blas/single.cpp ] || { echo "ERROR: Eigen checkout incomplete" >&2; exit 1; }
 
 export IOS_PLATFORM=OS
 export IOS_ARCH=arm64

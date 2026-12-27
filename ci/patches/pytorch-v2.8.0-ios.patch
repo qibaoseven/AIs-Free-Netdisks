@@ -1,0 +1,32 @@
+diff --git a/tools/generate_torch_version.py b/tools/generate_torch_version.py
+index ce92638..ed3a924 100644
+--- a/tools/generate_torch_version.py
++++ b/tools/generate_torch_version.py
+@@ -6,7 +6,17 @@ import re
+ import subprocess
+ from pathlib import Path
+ 
+-from setuptools import distutils  # type: ignore[import,attr-defined]
++try:
++    from setuptools import distutils  # type: ignore[import,attr-defined]
++    _strtobool = distutils.util.strtobool
++except Exception:  # setuptools absent or distutils removed (Python 3.15+)
++    def _strtobool(val: str) -> int:
++        val = val.lower()
++        if val in ("y", "yes", "t", "true", "on", "1"):
++            return 1
++        if val in ("n", "no", "f", "false", "off", "0"):
++            return 0
++        raise ValueError(f"invalid truth value {val!r}")
+ 
+ 
+ UNKNOWN = "Unknown"
+@@ -71,7 +81,7 @@ if __name__ == "__main__":
+     parser.add_argument(
+         "--is-debug",
+         "--is_debug",
+-        type=distutils.util.strtobool,
++        type=_strtobool,
+         help="Whether this build is debug mode or not.",
+     )
+     parser.add_argument("--cuda-version", "--cuda_version", type=str)
