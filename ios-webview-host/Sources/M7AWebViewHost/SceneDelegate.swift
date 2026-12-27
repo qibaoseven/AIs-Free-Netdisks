@@ -1,9 +1,11 @@
 import UIKit
+import SwiftUI
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var host: IOSWebCloudHost?
     private var server: LocalControlServer?
+    private var mainWindow: UIWindow?
 
     func scene(
         _ scene: UIScene,
@@ -15,7 +17,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let cfg = HostConfig.load()
         let host = IOSWebCloudHost(config: cfg, windowScene: windowScene)
         self.host = host
-        self.window = host.window
+
+        // 主界面窗口：位于宿主网页窗口（.normal）与隐身遮挡窗（.normal+1）之上（.normal+2），
+        // 这样用户看到的是助手 UI，而云游戏 WebView 在底层继续渲染（有头但看不见）。
+        let main = UIWindow(windowScene: windowScene)
+        main.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 2)
+        main.backgroundColor = UIColor.systemGroupedBackground
+        main.rootViewController = UIHostingController(
+            rootView: M7ARootView().environmentObject(AppEnvironment.shared)
+        )
+        main.makeKeyAndVisible()
+        self.mainWindow = main
+        self.window = main
 
         do {
             let server = try LocalControlServer(
@@ -27,6 +40,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             server.start()
             self.server = server
             host.setBoundPort(server.port)
+            let boundPort = server.port
+
+            DispatchQueue.main.async {
+                AppEnvironment.shared.attach(host: host, port: boundPort, mainWindow: main)
+            }
 
             let ready: [String: Any] = [
                 "ready": true,
@@ -35,6 +53,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 "token": cfg.token,
                 "windowMode": cfg.mode,
                 "platform": "ios",
+                "ui": "swiftui-full",
             ]
             if let data = try? JSONSerialization.data(withJSONObject: ready, options: [.sortedKeys]),
                let line = String(data: data, encoding: .utf8) {
@@ -46,10 +65,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
 
         host.start()
+        // host.start() 在 stealth 模式下会把遮挡窗设为 key；这里再把主界面窗口提到最前。
+        main.makeKeyAndVisible()
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
         host?.applicationDidBecomeActive()
+        mainWindow?.makeKeyAndVisible()
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        mainWindow?.makeKeyAndVisible()
     }
 
     func sceneWillResignActive(_ scene: UIScene) {

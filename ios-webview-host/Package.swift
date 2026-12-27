@@ -1,7 +1,9 @@
 // swift-tools-version: 6.0
-// 三月七网页宿主 — SwiftPM 工程（供 xtool 在 Linux 上交叉编译 iOS App）
+// 三月七小助手（iOS）— SwiftPM 工程（供 xtool 在 Linux 上交叉编译 iOS App）
 // macOS 原生构建仍可用 XcodeGen + project.yml。
 import PackageDescription
+
+let packageDir = Context.packageDirectory
 
 let package = Package(
     name: "M7AWebViewHost",
@@ -17,13 +19,25 @@ let package = Package(
         ),
     ],
     targets: [
+        // 内嵌 CPython 的 C 桥接层（静态链接 Vendor/python/lib/libpython3.15.a）
+        .target(
+            name: "PyBridge",
+            path: "Sources/PyBridge",
+            publicHeadersPath: "include",
+            cSettings: [
+                .headerSearchPath("../../Vendor/python/include/python3.15"),
+            ]
+        ),
         .target(
             name: "M7AWebViewHost",
+            dependencies: ["PyBridge"],
             path: "Sources/M7AWebViewHost",
             swiftSettings: [
                 .swiftLanguageMode(.v5),
             ],
             linkerSettings: [
+                .unsafeFlags(["-L\(packageDir)/Vendor/python/lib", "-lpython3.15"]),
+                .linkedLibrary("z"),
                 .linkedLibrary("clang_rt.ios"),
             ]
         ),
