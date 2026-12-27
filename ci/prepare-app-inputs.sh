@@ -74,6 +74,12 @@ if fetch_ci_file ci-output-scipy scipy.tar.gz "$WORK/wheels/scipy.tar.gz"; then
 else
   echo "[prepare] WARNING: ci-output-scipy/scipy.tar.gz not available yet"
 fi
+if fetch_ci_file ci-output-psutil psutil.tar.gz "$WORK/wheels/psutil.tar.gz"; then
+  echo "[prepare] installing psutil from ci-output-psutil ($(du -h "$WORK/wheels/psutil.tar.gz" | cut -f1))"
+  tar -xzf "$WORK/wheels/psutil.tar.gz" -C "$SITE"
+else
+  echo "[prepare] WARNING: ci-output-psutil/psutil.tar.gz not available yet"
+fi
 ls "$SITE" | head -30
 
 ls "$APP/Resources/python-runtime/lib/python3.15/site-packages" | head -20
