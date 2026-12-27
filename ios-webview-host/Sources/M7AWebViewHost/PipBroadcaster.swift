@@ -377,4 +377,13 @@ final class PipBroadcaster: NSObject, AVPictureInPictureControllerDelegate, AVPi
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions) {
         // no-op
     }
+
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        skipByInterval skipInterval: CMTime,
+        completion completionHandler: @escaping () -> Void
+    ) {
+        // PiP 小窗展示的是实时帧，不支持快进/快退。
+        completionHandler()
+    }
 }
