@@ -1,0 +1,31 @@
+// swift-tools-version: 6.0
+// 三月七网页宿主 — SwiftPM 工程（供 xtool 在 Linux 上交叉编译 iOS App）
+// macOS 原生构建仍可用 XcodeGen + project.yml。
+import PackageDescription
+
+let package = Package(
+    name: "M7AWebViewHost",
+    platforms: [
+        .iOS(.v17),
+        .macOS(.v14),
+    ],
+    products: [
+        // xtool 要求：恰好一个 library product 作为主 App。
+        .library(
+            name: "M7AWebViewHost",
+            targets: ["M7AWebViewHost"]
+        ),
+    ],
+    targets: [
+        .target(
+            name: "M7AWebViewHost",
+            path: "Sources/M7AWebViewHost",
+            swiftSettings: [
+                .swiftLanguageMode(.v5),
+            ],
+            linkerSettings: [
+                .linkedLibrary("clang_rt.ios"),
+            ]
+        ),
+    ]
+)
