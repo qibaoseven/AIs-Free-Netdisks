@@ -85,36 +85,45 @@ final class AppEnvironment: ObservableObject {
     }
 
     init() {
+        LaunchTrace.trace("AppEnvironment.init begin")
         self.config = HostConfig.load()
         self.debugViewEnabled = self.config.debugView
+        LaunchTrace.trace("AppEnvironment.init done mode=\(self.config.mode) debugView=\(self.debugViewEnabled)")
     }
 
     // MARK: 生命周期接线
 
     func attach(host: IOSWebCloudHost, port: UInt16, mainWindow: UIWindow) {
+        LaunchTrace.trace("AppEnvironment.attach begin port=\(port)")
         self.host = host
         self.mainWindow = mainWindow
         self.boundPort = port
         self.serverReady = port != 0
         self.config = host.config
         self.debugViewEnabled = host.debugViewEnabled
+        LaunchTrace.trace("AppEnvironment.attach config ready, scheduling python.start")
         host.onDebugViewChanged = { [weak self] enabled in
             Task { @MainActor in self?.handleDebugViewChanged(enabled) }
         }
         log("宿主控制服务已就绪 · 127.0.0.1:\(port)", .success)
         log("运行模式：\(config.mode == "stealth" ? "隐身（有头看不见）" : "可见窗口") · 策略：\(config.stealthStrategy)", .info)
         python.start { [weak self] in
+            LaunchTrace.trace("python.start completion fired")
             Task { @MainActor in
                 guard let self else { return }
+                LaunchTrace.trace("python completion: refreshPythonBootstrap begin")
                 self.refreshPythonBootstrap()
+                LaunchTrace.trace("python completion: refreshPythonBootstrap scheduled")
                 self.refreshStatus()
                 self.probePage()
+                LaunchTrace.trace("python completion handled")
             }
         }
         statusTimer?.invalidate()
         statusTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshStatus() }
         }
+        LaunchTrace.trace("AppEnvironment.attach done")
     }
 
     func bringMainWindowToFront() {
