@@ -77,6 +77,9 @@ json.dump(sdk_json, open(f"{B}/swift-sdk.json", "w"))
 base_opts = [
     f"-I{B}/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/shims",
     f"-I{B}/{sdk}/usr/lib/swift",
+    # iOS 26.5 SDK CF headers expect this compiler macro from newer Apple clang;
+    # Swift 6.3.2's bundled clang supports swift_attr but does not predefine it.
+    "-Xcc", "-D__SWIFT_ATTR_SUPPORTS_SENDABLE_DECLS=1",
 ]
 for name, extra in [
     ("toolset.json", base_opts + ["-Xfrontend", "-enable-cross-import-overlays", "-use-ld=lld"]),
