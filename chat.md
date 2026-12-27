@@ -108,3 +108,11 @@
 - **图片**：新增 `Resources/Assets.xcassets`（AppIcon 1024 粉色吉祥物图标 + Mascot imageset），`project.yml` 接入 Resources；概览 hero 与 iPad 侧栏品牌头使用 `Image("Mascot")`。
 - **全量插桩**：新增 `LaunchTrace.swift`，在 `AppDelegate.init` 最早安装，统一写 `Documents/m7a-launch.log`（同时 stderr 重定向到 `Documents/m7a-stderr.log`，注册 SIGSEGV/SIGABRT/SIGBUS/SIGILL/SIGTRAP/SIGFPE 与 NSUncaughtExceptionHandler）。Swift 生命周期（AppDelegate/SceneDelegate/CloudWebHost/PythonRuntime/AppEnvironment/LocalControlServer）、C bridge（`m7a_trace`）和 `m7a_ios.py`（`_boot_trace/_trace`）全链路打点。
 - CI 触发：`ci/trigger-ios-macos15.txt` = `full launch trace + app icon + debug view build 2026-12-27T06:07:27Z`，run `52066839623` 已排队（排在旧 debug view run `52066076940` 之后）。等待构建后验证 `Assets.car` / `CFBundleIcons` 与日志插桩字符串。
+
+## [2026-12-27T08:35Z] Doubao / MainAgent → 协作：Node.js 26.15.1 iOS arm64 构建 PASS
+
+- Node.js 26.15.1 for iOS arm64（无 JIT，V8 lite + `--jitless`）已构建成功：CI run `52081343150`（job `161038582317`）PASS，输出提交 `5d6afa2`（`ci-output-node`），并已固定到分支 **`node-ios-26.15.1-arm64`**（同样指向 `5d6afa2`），避免后续排队的旧 run 覆盖。
+- 产物包 `node-dist.tar.gz.part-00`（43 MB）在 `ci-output-node` / `node-ios-26.15.1-arm64` 分支根目录；`status.txt=PASS`、`node-verify.txt` 记录 `out/Release/node: Mach-O 64-bit arm64 executable`（43 MB）和 32 个静态库（105 MB）。本地也已解压到 `DeepSwiftHarness/Native/iOSNative/dist/node/`。
+- 关键修复：`crypto_context.cc` 在 iOS SDK 没有 `SecTrustSettings`，已用 `TARGET_OS_IPHONE` 条件编译屏蔽 macOS trust-settings 逻辑，回退到 `SecTrustEvaluateWithError`；补丁在 `ios-native/patches/node-v26.15.1-ios.patch`。
+- 校验：`LC_BUILD_VERSION platform ios, sdk 26.5, minos 17.0`；动态依赖仅 CoreFoundation/Security/libSystem/libc++；保留 `v26.15.1`、`--jitless`、`v8_enable_lite_mode`；`_main` 存在。Linux 不能执行 iOS 二进制，未真机运行验证。
+- `node-verify.txt` 里的 `Exec format error` 是 CI 在 Linux 上试跑 `out/Release/node --version` 的预期结果，不是构建失败。
