@@ -219,7 +219,9 @@ final class AppEnvironment: ObservableObject {
     private func refreshPythonBootstrap() {
         Task { [weak self] in
             guard let self else { return }
+            LaunchTrace.trace("refreshPythonBootstrap: calling python bootstrap")
             let res = await self.pythonCall("bootstrap", [:])
+            LaunchTrace.trace("refreshPythonBootstrap: bootstrap returned ok=\(res.ok) err=\(res.error ?? "")")
             self.python.applyBootstrap(res)
             if res.ok {
                 self.log("Python \(self.python.version) 已就绪（内嵌 CPython，无需联网）", .success)

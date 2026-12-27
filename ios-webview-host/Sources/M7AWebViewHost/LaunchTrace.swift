@@ -52,8 +52,8 @@ final class LaunchTrace {
                             _ = Darwin.write(gLaunchTraceFD, ptr, strlen(ptr))
                         }
                     }
-                    signal(s, SIG_DFL)
-                    raise(s)
+                    _ = signal(s, SIG_DFL)
+                    _ = raise(s)
                 }
             }
             NSSetUncaughtExceptionHandler { exc in
