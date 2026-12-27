@@ -31,7 +31,7 @@ final class AppEnvironment: ObservableObject {
     static let shared = AppEnvironment()
 
     let python = PythonRuntime()
-    private(set) var config: HostConfig
+    @Published var config: HostConfig
     weak var host: IOSWebCloudHost?
     private var mainWindow: UIWindow?
 
