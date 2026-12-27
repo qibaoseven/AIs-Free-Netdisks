@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: ios-app-linux
@@ -32,6 +33,13 @@ jobs:
         with:
           fetch-depth: 1
           lfs: true
+
+      - name: Race: cancel slower competing iOS build
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/race-cancel.sh build-ios-linux.yml build-ios-macos15.yml
 
       - name: Install host dependencies
         shell: bash
