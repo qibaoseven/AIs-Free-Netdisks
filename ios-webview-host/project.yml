@@ -22,12 +22,29 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources
-      - path: Resources
+      - path: Resources/webkit_bridge.js
         buildPhase: resources
+      - path: Resources/python-runtime
+        buildPhase: resources
+        type: folder
+      - path: Resources/m7a-src
+        buildPhase: resources
+        type: folder
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/M7AWebViewHost/M7AWebViewHost-Bridging-Header.h
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/Sources/PyBridge/include"
+          - "$(SRCROOT)/Vendor/python/include/python3.15"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "$(SRCROOT)/Vendor/python/lib/libpython3.15.a"
+          - "-lz"
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: "三月七网页宿主"
+        CFBundleDisplayName: "三月七小助手"
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -44,3 +61,4 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
+          NSAllowsLocalNetworking: true
