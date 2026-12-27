@@ -5,6 +5,7 @@ import Security
 /// 可以直接用「文件」App 或 Xcode 的设备容器下载来修改。
 struct HostConfig {
     var mode: String = "stealth"        // "stealth"（有头但看不见）| "visible"（正常窗口，用来登录/调试）
+    var debugView: Bool = false         // 调试开关：打开后把隐藏的 WKWebView 提到最前（等比缩放）显示给用户看
     var port: UInt16 = 18377            // HTTP 控制端口；0 = 系统随机分配
     var token: String = ""              // X-M7A-Token，与 macOS 版一致；首次启动自动生成
     var url: String = "https://sr.mihoyo.com/cloud/"
@@ -50,6 +51,7 @@ struct HostConfig {
         if let data = try? Data(contentsOf: configFileURL),
            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             if let v = obj["mode"] as? String { cfg.mode = (v == "visible") ? "visible" : "stealth" }
+            if let v = obj["debugView"] as? Bool { cfg.debugView = v }
             if let v = obj["port"] as? NSNumber { cfg.port = UInt16(clamping: v.intValue) }
             if let v = obj["token"] as? String { cfg.token = v }
             if let v = obj["url"] as? String, !v.isEmpty { cfg.url = v }
@@ -98,6 +100,7 @@ struct HostConfig {
     func save() {
         let payload: [String: Any] = [
             "mode": mode,
+            "debugView": debugView,
             "port": Int(port),
             "token": token,
             "url": url,

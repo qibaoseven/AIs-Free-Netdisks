@@ -47,6 +47,7 @@ final class AppEnvironment: ObservableObject {
     @Published var running = false
     @Published var runProgress: Double = 0
     @Published var currentTaskID: String?
+    @Published var debugViewEnabled = false
 
     private var runTask: Task<Void, Never>?
     private var statusTimer: Timer?
@@ -85,6 +86,7 @@ final class AppEnvironment: ObservableObject {
 
     init() {
         self.config = HostConfig.load()
+        self.debugViewEnabled = self.config.debugView
     }
 
     // MARK: 生命周期接线
@@ -95,6 +97,10 @@ final class AppEnvironment: ObservableObject {
         self.boundPort = port
         self.serverReady = port != 0
         self.config = host.config
+        self.debugViewEnabled = host.debugViewEnabled
+        host.onDebugViewChanged = { [weak self] enabled in
+            Task { @MainActor in self?.handleDebugViewChanged(enabled) }
+        }
         log("宿主控制服务已就绪 · 127.0.0.1:\(port)", .success)
         log("运行模式：\(config.mode == "stealth" ? "隐身（有头看不见）" : "可见窗口") · 策略：\(config.stealthStrategy)", .info)
         python.start { [weak self] in
@@ -124,6 +130,7 @@ final class AppEnvironment: ObservableObject {
             logs.append(LogLine(date: Date(), level: level, text: String(line)))
         }
         if logs.count > 1200 { logs.removeFirst(logs.count - 1200) }
+        syncDebugOverlay()
     }
 
     func clearLogs() {
@@ -250,6 +257,7 @@ final class AppEnvironment: ObservableObject {
         runProgress = 0
         for t in list { phases[t] = .queued }
         currentTaskID = list.count == 1 ? list[0] : nil
+        syncDebugOverlay()
         log("开始运行 \(list.count) 个任务：\(list.map { taskName($0) }.joined(separator: "、"))", .section)
         let token = config.token
         let port = Int(boundPort)
@@ -277,6 +285,7 @@ final class AppEnvironment: ObservableObject {
                     if let cur = st["current_task"] as? String, !cur.isEmpty {
                         self.currentTaskID = cur
                         for t in list where self.phases[t] == .queued { self.phases[t] = .running }
+                        self.syncDebugOverlay()
                     }
                     if let done = st["done_count"] as? Int {
                         self.runProgress = min(1.0, Double(done) / Double(max(1, list.count)))
@@ -322,6 +331,7 @@ final class AppEnvironment: ObservableObject {
             }
             self.currentTaskID = nil
             self.running = false
+            self.syncDebugOverlay()
         }
     }
 
@@ -360,13 +370,54 @@ final class AppEnvironment: ObservableObject {
     }
 
     func saveConfig() {
+        config.debugView = debugViewEnabled
         config.save()
         log("配置已保存至 Documents/m7a-host-config.json（部分项重启后生效）", .success)
     }
 
     func resetConfig() {
         config = HostConfig.load()
+        if debugViewEnabled != config.debugView {
+            debugViewEnabled = config.debugView
+            host?.setDebugViewEnabled(debugViewEnabled, notify: false)
+            if !debugViewEnabled { bringMainWindowToFront() }
+        }
         log("已重新读取配置文件", .info)
+    }
+
+    // MARK: 调试视图（显示被隐藏的云游戏网页）
+
+    func setDebugView(_ on: Bool) {
+        guard debugViewEnabled != on else { return }
+        debugViewEnabled = on
+        config.debugView = on
+        config.save()
+        host?.setDebugViewEnabled(on, notify: false)
+        if on {
+            log("调试视图已开启：隐藏的云游戏网页已提到最前（右上角可退出）", .info)
+        } else {
+            bringMainWindowToFront()
+            log("调试视图已关闭：云游戏网页已恢复隐身", .info)
+        }
+        refreshStatus()
+    }
+
+    private func handleDebugViewChanged(_ on: Bool) {
+        guard debugViewEnabled != on else {
+            if !on { bringMainWindowToFront() }
+            return
+        }
+        debugViewEnabled = on
+        config.debugView = on
+        config.save()
+        if !on { bringMainWindowToFront() }
+        log(on ? "调试视图已开启：隐藏的云游戏网页已提到最前（右上角可退出）" : "已退出调试视图：云游戏网页已恢复隐身", .info)
+        refreshStatus()
+    }
+
+    private func syncDebugOverlay() {
+        let taskText = running ? (currentTaskID.map { taskName($0) } ?? "准备中…") : "空闲"
+        host?.updateDebugStatus(task: taskText, running: running, log: logs.last?.text)
     }
 
     // MARK: 状态解读辅助

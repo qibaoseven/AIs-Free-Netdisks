@@ -214,8 +214,8 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         self.currentWindowMode = (config.mode == "visible") ? "visible" : "stealth"
         self.debugViewEnabled = config.debugView
         self.debugLogicalSize = CGSize(
-            width: max(320, config.stealthWidth),
-            height: max(240, config.stealthHeight)
+            width: CGFloat(max(320.0, config.stealthWidth)),
+            height: CGFloat(max(240.0, config.stealthHeight))
         )
 
         let wvConfig = WKWebViewConfiguration()

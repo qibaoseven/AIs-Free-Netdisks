@@ -118,10 +118,11 @@ struct OverviewPage: View {
                        value: "Python \(env.python.version)",
                        detail: "可用模块 \(okCaps)/\(totalCaps)",
                        tint: Theme.violet, ok: env.python.isReady)
-            StatusCard(symbol: "eye.slash.fill", title: "隐身遮罩",
-                       value: env.config.mode == "stealth" ? (env.stealthActive ? "已遮挡" : "待命") : "可见窗口",
-                       detail: "策略：\(env.config.stealthStrategy == "cover" ? "纯色遮挡" : "近透明")",
-                       tint: Theme.pink, ok: env.config.mode == "stealth" ? env.stealthActive : true)
+            StatusCard(symbol: env.debugViewEnabled ? "eye.fill" : "eye.slash.fill", title: "隐身遮罩",
+                       value: env.debugViewEnabled ? "调试可见" : (env.config.mode == "stealth" ? (env.stealthActive ? "已遮挡" : "待命") : "可见窗口"),
+                       detail: env.debugViewEnabled ? "隐藏网页已提到最前显示" : "策略：\(env.config.stealthStrategy == "cover" ? "纯色遮挡" : "近透明")",
+                       tint: env.debugViewEnabled ? Theme.mint : Theme.pink,
+                       ok: env.debugViewEnabled ? true : (env.config.mode == "stealth" ? env.stealthActive : true))
         }
     }
 
@@ -396,6 +397,16 @@ struct RunPage: View {
                 }
                 .buttonStyle(.plain)
                 Button {
+                    env.setDebugView(!env.debugViewEnabled)
+                } label: {
+                    Image(systemName: env.debugViewEnabled ? "eye.fill" : "eye.slash")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(env.debugViewEnabled ? Theme.pink : Theme.sub)
+                        .padding(8).background(Circle().fill(Theme.card))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(env.debugViewEnabled ? "关闭调试视图" : "打开调试视图：显示隐藏网页")
+                Button {
                     env.clearLogs()
                 } label: {
                     Image(systemName: "trash").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.sub)
@@ -511,6 +522,32 @@ struct SettingsPage: View {
                 Label("宿主与隐身", systemImage: "eye.slash")
             } footer: {
                 Text("修改后点击底部「保存配置」；模式与策略将在下次启动生效。")
+            }
+
+            Section {
+                Toggle("显示隐藏网页（调试视图）", isOn: Binding(
+                    get: { env.debugViewEnabled },
+                    set: { env.setDebugView($0) }
+                ))
+                .tint(Theme.pink)
+                if env.debugViewEnabled {
+                    HStack(spacing: 8) {
+                        Circle().fill(Color.green).frame(width: 8, height: 8)
+                        Text("调试视图运行中").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.label)
+                        Spacer(minLength: 0)
+                        Text(env.running ? "正在执行：\(env.currentTaskID.map { env.taskName($0) } ?? "准备中")" : "空闲")
+                            .font(.system(size: 11)).foregroundStyle(Theme.sub).lineLimit(1)
+                    }
+                    Button {
+                        env.reloadCloud()
+                    } label: {
+                        Label("重新加载隐藏网页", systemImage: "arrow.clockwise")
+                    }
+                }
+            } header: {
+                Label("调试", systemImage: "ladybug.fill")
+            } footer: {
+                Text("打开后会把原本被遮挡的云游戏 WKWebView 提到最前并等比缩放显示，网页逻辑尺寸保持 1280×720，不改变自动化点击坐标；画面右上角点「退出调试」可返回助手。开关立即生效并自动保存。")
             }
 
             Section {
