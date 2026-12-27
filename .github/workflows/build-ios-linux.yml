@@ -20,6 +20,7 @@ env:
   XTOOL_VERSION: 1.26.0
   XTOOL_URL: https://github.com/xtool-org/xtool/releases/download/1.26.0/xtool-x86_64.AppImage
   LOG: app-build-linux.log
+  APTLOG: apt-install.log
 
 jobs:
   build:
@@ -33,12 +34,24 @@ jobs:
           lfs: true
 
       - name: Install host dependencies
+        shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-            unzip zip xz-utils patchelf file curl ca-certificates \
-            libcurl4-openssl-dev libedit2 libsqlite3-0 libxml2 libxml2-dev libz3-dev zlib1g-dev libpython3-dev libncurses6
-          df -h / | tail -1
+          set -o pipefail
+          {
+            for i in 1 2 3; do sudo apt-get update -qq && break || sleep 5; done
+            for p in unzip zip xz-utils patchelf file curl ca-certificates \
+                     libcurl4-openssl-dev libedit2 libsqlite3-0 libxml2 libxml2-dev \
+                     libz3-dev zlib1g-dev libpython3-dev libncurses6; do
+              ok=0
+              for i in 1 2 3; do
+                if sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$p"; then ok=1; break; else sleep 5; fi
+              done
+              [ "$ok" = 1 ] || echo "WARN apt failed: $p"
+            done
+            echo "--- ldconfig check ---"
+            ldconfig -p | grep -E 'libxml2\.so\.2|libncurses\.so\.6|libcurl\.so\.4|libedit\.so\.2|libsqlite3\.so\.0' || true
+            df -h / | tail -1
+          } 2>&1 | tee "$APTLOG"
 
       - name: Restore Swift toolchain cache
         id: swift-cache
@@ -108,6 +121,9 @@ jobs:
           if [ -f "$LOG" ]; then
             gzip -9 -c "$LOG" > ci-out/build.log.gz || true
             tail -400 "$LOG" > ci-out/tail.txt || true
+          fi
+          if [ -f "$APTLOG" ]; then
+            cp "$APTLOG" ci-out/apt-install.log || true
           fi
           if [ "${{ steps.build.outcome }}" = "success" ]; then
             IPA="$(find ios-webview-host -maxdepth 4 -name '*.ipa' | head -n1)"
