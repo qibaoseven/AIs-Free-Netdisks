@@ -10,7 +10,7 @@ chmod +x "$CIENV/bin/libtool"
 
 VER=26.15.1
 NODE_DIR="$WORK/node-v$VER"
-if [ ! -d "$NODE_DIR" ]; then
+if [ ! -f "$NODE_DIR/configure.py" ]; then
   curl -fL --retry 5 -sS "https://nodejs.org/dist/v$VER/node-v$VER.tar.gz" -o "$WORK/node-v$VER.tar.gz"
   tar xzf "$WORK/node-v$VER.tar.gz" -C "$WORK"
   ( cd "$NODE_DIR" && patch -p1 < "$IOROOT/patches/node-v$VER-ios.patch" )
