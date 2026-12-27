@@ -1,0 +1,6 @@
+total 688K
+-rw-r--r-- 1 runner runner 7.5K Dec 27 06:59 apt-install.log
+-rw-r--r-- 1 runner runner 614K Dec 27 06:59 build.log.gz
+-rw-r--r-- 1 runner runner    0 Dec 27 06:59 listing.txt
+-rw-r--r-- 1 runner runner    5 Dec 27 06:59 status.txt
+-rw-r--r-- 1 runner runner  57K Dec 27 06:59 tail.txt
