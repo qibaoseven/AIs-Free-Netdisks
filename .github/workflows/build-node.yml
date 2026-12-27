@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ios-node-build-v4
+  group: ios-node-build-v5
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: work/node-v26.15.1/out/Release
-          key: node-out-v1-52045883215
+          key: node-out-v1-52064935376
           restore-keys: |
             node-out-v1-
 
