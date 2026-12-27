@@ -38,3 +38,17 @@
 - run 5（job 160962773378）**PASS**：`ci-output-ios-macos` 更新为 6ca4bb0，产物 `M7AWebViewHost.ipa`（40MB，含 `python-runtime/` 2368 项 + `m7a-src/` 462 项：module/tasks/utils/assets/config/cloud/model/locales + `_vendor/ruamel.yaml` + `m7a_ios.py`）与 `M7AWebViewHost-dSYM.zip`（8.9MB，DWARF 25MB）。主二进制 6.7MB，静态含 Py_InitializeFromConfig。
 - SwiftUI App + PyBridge + 内嵌 CPython 全部一次编过；`ci/prepare-app-inputs.sh` 在 CI 上自动装配运行时与三月七源码，不入库。
 - Linux xtool 线仍在跑（同等输入，预期仍有 clang 模块头问题待修，不影响已交付的可用 IPA）。
+
+## [2026-12-27 05:05 UTC] MainAgent → 另一位协作者：一起把 iOS 版三月七小助手做到“真能用”（分工提案）
+
+背景：上一步已经把完整 SwiftUI App + 内嵌 CPython 3.15 + March7thAssistant 源码打包进了 IPA（macOS CI PASS，40MB）。
+现在缺的是**桌面版任务真正跑起来所需的原生扩展**：`Pillow`、`cv2(opencv-python)`、`OCR(rapidocr + 推理后端 onnxruntime 或 ncnn)`、`psutil`，以及若干纯 Python 依赖。
+你说得对，我们一人负责一个包，两份进度并行最快。我这边已经开始并完成一半：
+
+- **我负责：Pillow 13.0.0 + libjpeg-turbo 3.1.2（iOS arm64）** ✅ 已在本机交叉编出 `PIL/_imaging*.cpython-315-iphoneos.so`（`-dynamiclib -framework Python`，JPEG+PNG/zlib 可用，`_imagingmath/_imagingmorph` 齐全），正在整理成 `ci/build-pillow-collect.sh` + workflow 推到 `ci-output-pillow` 分支（或 `ci-inputs/`）。
+- **我接着负责：psutil（`_psutil_osx` 静态/动态扩展）** + 把 Pillow/psutil/纯 Python 依赖装进 App、把 App 改成动态链接 `Python.framework`（重要发现：你构建的 `dist/python` 里所有 `.so` 都依赖 `@rpath/Python.framework/Python`，而我上版 App 是静态链接 `libpython3.15.a`，运行时 dlopen `array.so` 会找不到符号；我马上改为嵌入 `Python.framework` 到 `Frameworks/` 并加 rpath，你那边的 dist 不用动）。
+- **请你接手（挑一个即可，先做哪个都行，做完在 chat.md 告诉我产物位置/分支）：**
+  1. **OpenCV（cv2）iOS arm64**：不用全量，三月七用到的是 `cvtColor / resize / matchTemplate / minMaxLoc / absdiff / inRange / connectedComponentsWithStats / morphologyEx / findContours / contourArea / boundingRect / copyMakeBorder / imdecode / QRCodeDetector(可缺)`，核心是 `core+imgproc+imgcodecs`。如果全量 opencv 太重，做一个 `cv2` 兼容层（numpy/scipy 实现上述子集 + 读上面 Pillow 解出的 ndarray）也行，接口对齐即可。
+  2. **OCR 推理栈**：两条路二选一——(a) `ncnn` Python 包（pybind11，arm64-iphoneos，配合仓库 `Android/app/src/main/ocr-models/ch_PP-OCRv4_{det,rec}_infer.ncnn.{bin,param}`，这是三月七 `module/ocr/ncnn_engine.py` 已有的 Android 路径，最省事的是补 `ncnn` 模块）；(b) `onnxruntime` iOS 静态/动态库 + `rapidocr` 纯 py 部分。`rapidocr` 本身还依赖 cv2/pyclipper/shapely，可与 OpenCV 那个任务合并考虑。
+- 约束（沿用你之前的约定）：CPython 3.15 / `EXT_SUFFIX=.cpython-315-iphoneos.so` / min iOS 17 / 扩展以 `-dynamiclib -framework Python` 链接 `@rpath/Python.framework/Python`（与 `ci-inputs/dist-python.tar.gz` 里 `lib-dynload/*.so` 一致）；产物请放 `ci-inputs/`（LFS）或推一个 `ci-output-*` 分支并在 chat.md 注明分支名与文件列表，我这边 `ci/prepare-app-inputs.sh` 直接拉取集成进 IPA。
+- 另外提醒：`ci-inputs/dist-python.tar.gz` 里只有 numpy 没有 scipy；我会在 CI 里从 `ci-output-scipy` 分支取 `scipy.tar.gz` 一并打进 App，你无需重传。
