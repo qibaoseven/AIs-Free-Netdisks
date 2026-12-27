@@ -4,13 +4,6 @@
 from enum import Enum
 
 
-class InferencePrecisionHint(Enum):
-    F32 = "f32"
-    BF16 = "bf16"
-    F16 = "f16"
-    UNDEFINED = "undefined"
-
-
 class DeviceType(Enum):
     CPU = "cpu"
     CUDA = "cuda"
@@ -54,7 +47,6 @@ class LangRec(Enum):
 class OCRVersion(Enum):
     PPOCRV4 = "PP-OCRv4"
     PPOCRV5 = "PP-OCRv5"
-    PPOCRV6 = "PP-OCRv6"
 
 
 class EngineType(Enum):
@@ -69,9 +61,6 @@ class EngineType(Enum):
 class ModelType(Enum):
     MOBILE = "mobile"
     SERVER = "server"
-    TINY = "tiny"
-    SMALL = "small"
-    MEDIUM = "medium"
 
 
 class TaskType(Enum):

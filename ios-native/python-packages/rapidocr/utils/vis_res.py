@@ -3,12 +3,11 @@
 # @Contact: liekkaskono@163.com
 import math
 import random
-import re
-from functools import lru_cache
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple, Union
 
 import cv2
+from functools import lru_cache
 import numpy as np
 from omegaconf import OmegaConf
 from PIL import Image, ImageDraw, ImageFont
@@ -16,15 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .download_file import DownloadFile, DownloadFileInput
 from .load_image import LoadImage
 from .log import logger
-from .model_resolver import normalize_lang
 from .typings import LangRec
-
-try:
-    # Part of the rtl extra: joins Arabic letters and lays out right-to-left
-    # text, which Pillow only does when it is built with Raqm
-    import khatt
-except ImportError:
-    khatt = None
 
 root_dir = Path(__file__).resolve().parent.parent
 InputType = Union[str, np.ndarray, bytes, Path, Image.Image]
@@ -32,11 +23,6 @@ InputType = Union[str, np.ndarray, bytes, Path, Image.Image]
 DEFAULT_FONT_DIR = root_dir / "models"
 DEFAULT_FONT_PATH = DEFAULT_FONT_DIR / "FZYTK.TTF"
 FONT_YAML_PATH = root_dir / "default_models.yaml"
-
-# Hebrew, Arabic, Syriac, Thaana, N'Ko and the Arabic presentation forms
-RTL_PATTERN = re.compile("[֐-ࣿיִ-﷿ﹰ-ﻼ]")
-# Arabic glyphs for a font that has none, e.g. the default FZYTK.TTF
-RTL_FALLBACK_FONTS = ["noto-naskh"]
 
 
 @lru_cache()
@@ -46,8 +32,7 @@ def font_cfg():
 
 @lru_cache()
 def get_font_path(
-    font_path: Optional[Union[str, Path]] = None,
-    lang_type: Union[LangRec, None, str] = None,
+    font_path: Optional[Union[str, Path]] = None, lang_type: Optional[LangRec] = None
 ) -> str:
     default_info = font_cfg()["ch"]
     default_input_params = DownloadFileInput(
@@ -62,7 +47,7 @@ def get_font_path(
         DownloadFile.run(default_input_params)
         return str(DEFAULT_FONT_PATH)
 
-    lang_type = normalize_lang(lang_type)
+    lang_type = lang_type.value
 
     if font_path is None:
         # 指定了语种，但是没有指定字体文件，根据语种选择字体文件
@@ -75,7 +60,7 @@ def get_font_path(
 
             DownloadFile.run(default_input_params)
             return str(DEFAULT_FONT_PATH)
-
+        
         font_url, font_sha256 = font_info["path"], font_info["SHA256"]
         save_font_path = DEFAULT_FONT_DIR / f"{Path(font_url).name}"
         input_param = DownloadFileInput(
@@ -97,7 +82,7 @@ class VisRes:
     def __init__(
         self,
         text_score: float = 0.5,
-        lang_type: Union[LangRec, None, str] = None,
+        lang_type: Optional[LangRec] = None,
         font_path: Optional[str] = None,
     ):
         self.text_score = text_score
@@ -186,7 +171,8 @@ class VisRes:
                 cur_y += self.get_char_size(font, c)
         else:
             font_size = max(int(box_height * 0.8), 10)
-            self.draw_line(img_right, draw_right, box, txt, font_size)
+            font = ImageFont.truetype(self.font_path, font_size, encoding="utf-8")
+            draw_right.text([box[0][0], box[0][1]], txt, fill=(0, 0, 0), font=font)
 
         img_left = Image.blend(image, img_left, 0.5)
         img_show = Image.new("RGB", (w * 2, h), 255)
@@ -236,57 +222,14 @@ class VisRes:
                     cur_y += self.get_char_size(font, c)
             else:
                 font_size = max(int(box_height * 0.8), 10)
-                self.draw_line(img_right, draw_right, box, txt, font_size)
+                font = ImageFont.truetype(self.font_path, font_size, encoding="utf-8")
+                draw_right.text([box[0][0], box[0][1]], txt, fill=(0, 0, 0), font=font)
 
         img_left = Image.blend(image, img_left, 0.5)
         img_show = Image.new("RGB", (w * 2, h), (255, 255, 255))
         img_show.paste(img_left, (0, 0, w, h))
         img_show.paste(img_right, (w, 0, w * 2, h))
         return np.array(img_show)
-
-    def draw_line(
-        self,
-        img: Image.Image,
-        draw: ImageDraw.ImageDraw,
-        box: List[List[Union[float, int]]],
-        txt: str,
-        font_size: int,
-    ) -> None:
-        """Draw a horizontal line of text in its box.
-
-        With khatt installed (``pip install "rapidocr[rtl]"``), right-to-left text
-        is shaped and starts at the right edge of the box, where it was read. It
-        is centered vertically, and made smaller if it would not fit the box.
-        """
-        if khatt is not None and RTL_PATTERN.search(txt):
-            options = {"font": self.font_path, "fallback_fonts": RTL_FALLBACK_FONTS}
-            left, top, right, bottom = khatt.text_bbox(
-                txt, size_px=font_size, **options
-            )
-            scale = min(
-                self.get_box_width(box) / max(right - left, 1),
-                self.get_box_height(box) / max(bottom - top, 1),
-            )
-            if scale < 1:
-                font_size = max(int(font_size * scale), 1)
-                left, top, right, bottom = khatt.text_bbox(
-                    txt, size_px=font_size, **options
-                )
-
-            middle_y = (box[1][1] + box[2][1]) / 2
-            khatt.draw_text(
-                img,
-                (float(box[1][0]), float(middle_y - (bottom - top) / 2)),
-                txt,
-                size_px=font_size,
-                fill=(0, 0, 0),
-                anchor="rt",
-                **options,
-            )
-            return
-
-        font = ImageFont.truetype(self.font_path, font_size, encoding="utf-8")
-        draw.text([box[0][0], box[0][1]], txt, fill=(0, 0, 0), font=font)
 
     @staticmethod
     def get_random_color() -> Tuple[int, int, int]:

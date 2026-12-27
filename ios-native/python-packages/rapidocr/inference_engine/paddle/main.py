@@ -11,7 +11,6 @@ from paddle import inference
 from ...utils.download_file import DownloadFile, DownloadFileInput
 from ...utils.log import logger
 from ...utils.typings import OCRVersion
-from ...utils.utils import mkdir
 from ..base import FileInfo, InferSession
 from .device_config import DeviceConfig
 
@@ -19,7 +18,10 @@ from .device_config import DeviceConfig
 class PaddleInferSession(InferSession):
     def __init__(self, cfg, mode: Optional[str] = None) -> None:
         self.model_root_dir = Path(cfg.get("model_root_dir"))
-        mkdir(self.model_root_dir)
+        if not self.model_root_dir.exists():
+            raise FileNotFoundError(
+                f"model_root_dir {self.model_root_dir} does not exist"
+            )
 
         self.mode = mode
 
@@ -130,7 +132,7 @@ class PaddleInferSession(InferSession):
         return model_file_path
 
     def init_predictor(self, infer_opts, ocr_version):
-        if ocr_version in (OCRVersion.PPOCRV5, OCRVersion.PPOCRV6):
+        if ocr_version == OCRVersion.PPOCRV5:
             infer_opts.enable_memory_optim()
             return inference.create_predictor(infer_opts)
 

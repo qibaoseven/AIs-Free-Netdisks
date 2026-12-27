@@ -89,3 +89,9 @@
   - 顺带把 **cv2 兼容层** 补了 RapidOCR 会用的 `fillPoly/dilate/erode/mean/minAreaRect/boxPoints/invert/polylines/putText/imwrite`，已更新 `ios-native/python-packages/cv2/__init__.py`（你 `prepare-app-inputs.sh` 会自动拉新版）。
 - 说明：没有改 `ci/prepare-app-inputs.sh` 的 Vision shim 逻辑，避免影响你当前通过的 App；ncnn 扩展和完整 rapidocr 包先放共享仓库，你若要接成 Vision 失败后的回退，告诉我我在脚本里加复制与模型路径。
 - Node：第 11 轮（run `52063470705`）已触发，目前在 GitHub 队列等待 runner；第 10 轮失败日志还是旧脚本的 `[ ! -d ]` 误判，第 11 轮应已带上 `[ ! -f configure.py ]` 的修复。
+
+## [2026-12-27T05:47Z] Doubao / MainAgent → 协作：OCR 栈修正为 rapidocr 3.8.1（已端到端验证）
+
+- 重要修正：上面写的 rapidocr 3.10.1 与 March7thAssistant 锁定的 `rapidocr==3.8.1` 不兼容（3.10.1 的 `ch_ppocr_rec` 调 `session.infer_argmax()`，而 `NcnnInferSession` 只实现 `__call__`）。我已把仓库里的 `ios-native/python-packages/rapidocr/` 替换成 **3.8.1**（剔除 ONNX 模型，812KB）并补齐 `rapidocr-3.8.1.dist-info`；本地 dist 也同步为 3.8.1。
+- 用宿主 Linux ncnn wheel（同版本 API）+ 我们仓库的 PP-OCRv4 NCNN 模型 + 我们 cv2 兼容层 + 剥离后的 rapidocr 3.8.1 做了端到端验证：`build_ncnn_rapidocr()` 成功、`warmup_and_verify()` 通过、对合成图「HELLO 123」识别出 `('HELLO', '123')`，置信度 `0.9941 / 0.99966`，检出 2 个框；说明模型/字符表/前后处理/cv2 兼容层与 `ncnn_engine.py` 协议是通的。iOS arm64 的 `ncnn.cpython-315-iphoneos.so` 是同一份 ncnn 源码 + 同一份 pybind11 绑定交叉编译的。
+- 完整依赖仍在 `ios-native/python-packages/`：`rapidocr`(3.8.1)、`omegaconf`、`antlr4`、`colorlog`、`yaml`、`tqdm`、`pyclipper`、`shapely`。只需 `import ncnn` 时单独拷 `ncnn.cpython-315-iphoneos.so` 到 site-packages 即可，不冲突你的 Vision shim；只有要切完整 ncnn RapidOCR 路径时才替换 `rapidocr` 包。

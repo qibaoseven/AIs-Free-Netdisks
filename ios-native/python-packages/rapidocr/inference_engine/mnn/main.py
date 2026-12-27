@@ -11,23 +11,17 @@ from omegaconf import DictConfig
 
 from ...utils.download_file import DownloadFile, DownloadFileInput
 from ...utils.log import logger
-from ...utils.utils import mkdir
 from ..base import FileInfo, InferSession
 
 
 class MNNInferSession(InferSession):
     def __init__(self, cfg: DictConfig):
+        model_root_dir = Path(cfg.get("model_root_dir"))
+        if not model_root_dir.exists():
+            raise FileNotFoundError(f"model_root_dir {model_root_dir} does not exist")
+
         model_path = cfg.get("model_path", None)
         if model_path is None:
-            # Check model_root_dir only if model_path is None
-            model_root_dir = cfg.get("model_root_dir", None)
-            if model_root_dir is None:
-                raise ValueError(
-                    "Either model_path or model_root_dir must be provided in the configuration."
-                )
-            model_root_dir = Path(model_root_dir)
-            mkdir(model_root_dir)
-
             model_info = self.get_model_url(
                 FileInfo(
                     engine_type=cfg.engine_type,
@@ -73,7 +67,8 @@ class MNNInferSession(InferSession):
                 out_shape, MNN.Halide_Type_Float, MNN.Tensor_DimensionType_Caffe
             )
             output.copyToHostTensor(out_tensor)
-            return np.array(out_tensor.getNumpyData(), copy=True).reshape(out_shape)
+
+            return np.array(out_tensor.getData()).reshape(out_shape)
 
         except Exception as e:
             error_info = traceback.format_exc()

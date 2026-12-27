@@ -5,13 +5,12 @@ import abc
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Union
 
 import numpy as np
 from omegaconf import OmegaConf
 
 from ..utils.log import logger
-from ..utils.model_resolver import normalize_lang, route_to_model_key
 from ..utils.typings import EngineType, ModelType, OCRVersion, TaskType
 from ..utils.utils import import_package
 
@@ -78,7 +77,7 @@ class FileInfo:
     engine_type: EngineType
     ocr_version: OCRVersion
     task_type: TaskType
-    lang_type: Union[Enum, str]
+    lang_type: Enum
     model_type: ModelType
 
 
@@ -92,26 +91,6 @@ class InferSession(abc.ABC):
     @abc.abstractmethod
     def __call__(self, input_content: np.ndarray) -> np.ndarray:
         pass
-
-    def infer_argmax(self, input_content: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        """Return ``(argmax, max)`` along the *last* axis of the model output.
-
-        Used by the text recognizer (CTC decode), whose logits have shape
-        ``(batch, time, vocab)``: reducing on-device before the CPU copy avoids a
-        large device-to-host transfer. Subclasses running on an accelerator (e.g.
-        torch/CUDA) should override this to perform the reduction on-device.
-
-        Raises:
-            ValueError: if the model output has fewer than 2 dimensions.
-        """
-        preds = self(input_content)
-        if preds.ndim < 2:
-            raise ValueError(
-                f"infer_argmax expects an output with at least 2 dimensions, "
-                f"got {preds.ndim} (shape={preds.shape}). It is intended for rec "
-                "logits of shape (batch, time, vocab)."
-            )
-        return preds.argmax(axis=-1), preds.max(axis=-1)
 
     @staticmethod
     def _verify_model(model_path: Union[str, Path, None]):
@@ -138,31 +117,27 @@ class InferSession(abc.ABC):
         engine_type = file_info.engine_type.value
         ocr_version = file_info.ocr_version.value
         task_type = file_info.task_type.value
-        lang_type = normalize_lang(file_info.lang_type)
+        lang_type = file_info.lang_type.value
         model_type = file_info.model_type.value
 
         model_dict = OmegaConf.select(
             cls.model_info, f"{engine_type}.{ocr_version}.{task_type}"
         )
+
         if not model_dict:
             raise ValueError(
                 f"Unsupported configuration: {engine_type}.{ocr_version}.{task_type}.{model_type}"
             )
 
-        model_key = route_to_model_key(
-            file_info.task_type,
-            file_info.ocr_version,
-            file_info.lang_type,
-            file_info.model_type,
-        )
+        # 优先查找 server 模型
+        if model_type == ModelType.SERVER.value:
+            for k in model_dict:
+                if k.startswith(lang_type) and model_type in k:
+                    return model_dict[k]
 
-        if model_key is not None:
-            if model_key in model_dict:
-                return model_dict[model_key]
-
-            raise ValueError(
-                f"Unsupported configuration: {engine_type}.{ocr_version}.{task_type}.{lang_type}.{model_type}"
-            )
+        for k in model_dict:
+            if k.startswith(lang_type) and model_type in k:
+                return model_dict[k]
 
         logger.error(
             "Unsupported configuration:\n"
@@ -170,14 +145,13 @@ class InferSession(abc.ABC):
             f"  ocr_version   = {ocr_version}\n"
             f"  task_type     = {task_type}\n"
             f"  lang_type     = {lang_type}\n"
-            f"  model_type     = {model_type}\n"
             "\n"
             "Please refer to the official model list for supported combinations:\n"
             "https://rapidai.github.io/RapidOCRDocs/main/model_list/\n"
             "\n"
             "Example valid usage:\n"
             "  from rapidocr import LangRec, OCRVersion, RapidOCR\n"
-            "  engine = RapidOCR(params={'Rec.ocr_version': OCRVersion.PPOCRV5, 'Rec.lang_type': LangRec.CH, 'Rec.model_type': 'mobile'})",
+            "  engine = RapidOCR(params={'Rec.ocr_version': OCRVersion.PPOCRV5, 'Rec.lang_type': LangRec.CH})",
         )
         raise ValueError("Invalid OCR configuration.")
 

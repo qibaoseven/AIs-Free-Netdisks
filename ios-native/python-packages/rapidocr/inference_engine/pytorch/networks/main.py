@@ -37,7 +37,7 @@ class ModelLoader:
                 )
             )
             default_model_url = model_info["model_dir"]
-            model_path = Path(cfg.model_root_dir) / Path(default_model_url).name
+            model_path = cfg.model_root_dir / Path(default_model_url).name
             DownloadFile.run(
                 DownloadFileInput(
                     file_url=default_model_url,
@@ -62,11 +62,6 @@ class ModelLoader:
 
     def _build_and_load_model(self, arch_config, model_path: Path):
         model = BaseModel(arch_config)
-        try:
-            state_dict = torch.load(model_path, map_location="cpu", weights_only=True)
-        except TypeError as e:
-            raise RuntimeError(
-                "Safe model loading requires PyTorch >= 1.13. Please upgrade PyTorch to load this model securely."
-            ) from e
+        state_dict = torch.load(model_path, map_location="cpu", weights_only=False)
         model.load_state_dict(state_dict)
         return model
