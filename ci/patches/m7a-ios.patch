@@ -1,6 +1,5 @@
-diff -ruN /home/user/Doubao/chats/38462256666721794/March7thAssistant/module/config/config.py /tmp/m7a-ios-work/module/config/config.py
---- a/module/config/config.py	2026-12-27 01:21:03.115604000 +0800
-+++ b/module/config/config.py	2026-12-27 13:27:04.305001312 +0800
+--- a/module/config/config.py	2026-12-27 13:37:53.655778897 +0800
++++ b/module/config/config.py	2026-12-27 13:37:57.105777716 +0800
 @@ -152,7 +152,7 @@
  def default_config_overrides(platform_name=None, machine=None):
      """按运行平台返回默认配置覆写（不修改跨平台模板文件，老配置显式值仍优先）。"""
@@ -10,9 +9,8 @@ diff -ruN /home/user/Doubao/chats/38462256666721794/March7thAssistant/module/con
          return {}
      arch = (platform.machine() if machine is None else machine).lower()
      if arch in ("arm64", "aarch64"):
-diff -ruN /home/user/Doubao/chats/38462256666721794/March7thAssistant/module/game/cloud_webkit.py /tmp/m7a-ios-work/module/game/cloud_webkit.py
---- a/module/game/cloud_webkit.py	2026-12-27 01:21:03.316338000 +0800
-+++ b/module/game/cloud_webkit.py	2026-12-27 13:27:04.306001312 +0800
+--- a/module/game/cloud_webkit.py	2026-12-27 13:37:53.826778838 +0800
++++ b/module/game/cloud_webkit.py	2026-12-27 13:37:57.108777715 +0800
 @@ -50,7 +50,7 @@
  def is_webkit_supported_platform(platform_name: str | None = None, machine: str | None = None) -> bool:
      """当前运行环境是否支持 macOS 系统内置 WebKit 云游戏浏览器。"""
@@ -93,7 +91,7 @@ diff -ruN /home/user/Doubao/chats/38462256666721794/March7thAssistant/module/gam
          if not is_webkit_supported_platform():
              raise RuntimeError("系统内置（WebKit）浏览器仅支持 Apple Silicon macOS，请改选集成浏览器、Chrome 或 Edge")
  
-@@ -863,6 +892,23 @@
+@@ -863,6 +892,49 @@
  
      def start_game_process(self, headless: bool | None = None, *, preserve_existing: bool = False) -> bool:
          pause_ctl.checkpoint()
@@ -110,14 +108,40 @@ diff -ruN /home/user/Doubao/chats/38462256666721794/March7thAssistant/module/gam
 +                self._current_headless = bool(status.get("headless", True))
 +                self.controller._headless_override = self._current_headless
 +                self._log_info("已连接到 App 内置 WKWebView 云游戏宿主")
++
++                # 与 macOS 宿主一致：等待登录页就绪、首启写入 localStorage、可选自动战斗检测
++                pause_ctl.checkpoint()
++                self._wait_game_page_loaded(timeout=self.LOGIN_PAGE_READY_TIMEOUT)
++                first_run = not (self._profile_dir() / ".initialized").is_file()
++                need_reload = False
++                if first_run or not getattr(self.cfg, "browser_persistent_enable", True):
++                    if self._load_initial_local_storage():
++                        need_reload = True
++                        try:
++                            self._profile_dir().mkdir(parents=True, exist_ok=True)
++                            (self._profile_dir() / ".initialized").write_text("1\n", encoding="utf-8")
++                        except OSError:
++                            pass
++                if game_option_enabled(self.cfg, "auto_battle_detect_enable"):
++                    if self.change_auto_battle(True):
++                        need_reload = True
++                if need_reload:
++                    pause_ctl.checkpoint()
++                    self._reload_and_wait(timeout=self.LOGIN_PAGE_READY_TIMEOUT)
++                self.controller._preserve_browser_on_exit = preserve_existing
 +                return True
++            except RunStopRequested:
++                raise
 +            except Exception as exc:
-+                self._log_error(f"连接 iOS 内嵌 WebKit 宿主失败：{exc}")
++                if preserve_existing:
++                    self.release_attached_client()
++                    raise
++                self._log_error(f"连接 iOS 内嵌 WKWebView 宿主失败：{exc}")
 +                return False
          self.controller._preserve_browser_on_exit = preserve_existing
          try:
              self.controller._headless_override = headless
-@@ -1782,10 +1828,11 @@
+@@ -1782,10 +1854,11 @@
                      client.request_json("/flush_cookies", timeout=3.0)
                  except Exception:
                      pass
