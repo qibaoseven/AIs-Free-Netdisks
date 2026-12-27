@@ -1,0 +1,7 @@
+total 796K
+-rw-r--r-- 1 runner runner 4.0K Dec 27 05:24 build.log.gz
+-rw-r--r-- 1 runner runner    0 Dec 27 05:24 listing.txt
+-rw-r--r-- 1 runner runner  770 Dec 27 05:24 pillow-verify.txt
+-rw-r--r-- 1 runner runner 689K Dec 27 05:24 pillow.tar.gz
+-rw-r--r-- 1 runner runner    5 Dec 27 05:24 status.txt
+-rw-r--r-- 1 runner runner  91K Dec 27 05:24 tail.txt

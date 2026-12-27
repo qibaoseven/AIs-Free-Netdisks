@@ -1,0 +1,5 @@
+pillow=13.0.0 libjpeg-turbo=3.1.2
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pillow/PIL/_imaging.cpython-315-iphoneos.so: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pillow/PIL/_imagingmath.cpython-315-iphoneos.so: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pillow/PIL/_imagingmorph.cpython-315-iphoneos.so: Mach-O 64-bit arm64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+Debian clang version 24.0.0 (++20261119065354+16721c9d8e82-1~exp1)
