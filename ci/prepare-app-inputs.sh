@@ -102,7 +102,7 @@ if git clone --depth 1 --filter=blob:none --sparse "$M7A_REPO" "$SRC/repo" 2>/de
   for d in module tasks utils; do [ -d "$SRC/repo/$d" ] && cp -R "$SRC/repo/$d" "$APP/Resources/m7a-src/$d"; done
   for f in main.py dynamic_guide.py; do [ -f "$SRC/repo/$f" ] && cp "$SRC/repo/$f" "$APP/Resources/m7a-src/$f"; done
   mkdir -p "$APP/Resources/m7a-src/assets"
-  for d in config cloud model locales; do [ -d "$SRC/repo/assets/$d" ] && cp -R "$SRC/repo/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
+  for d in config cloud model locales images audio logo agent screenshot app; do [ -d "$SRC/repo/assets/$d" ] && cp -R "$SRC/repo/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
 else
   echo "[prepare] sparse clone failed; falling back to codeload tarball"
   mkdir -p "$SRC/x"
