@@ -10,3 +10,5 @@
 [pytorch fix ninja PATH 2026-12-27T09:07:37Z]
 
 [pytorch set OBJC/OBJCXX compilers + setuptools 2026-12-27T09:11:04Z]
+
+[pytorch revert OBJCXX ARC; keep official CXX flags; cancel queued run 2026-12-27T09:22:38Z]

@@ -66,7 +66,7 @@ if [ "$USE_LIGHTWEIGHT_DISPATCH" = "1" ]; then LWD=ON; else LWD=OFF; fi
 BUILD_ROOT="${BUILD_ROOT:-$PVDIR/build_ios}"
 INSTALL_PREFIX="$BUILD_ROOT/install"
 mkdir -p "$BUILD_ROOT"
-if [ -f "$BUILD_ROOT/CMakeCache.txt" ] && { ! grep -q 'CMAKE_GENERATOR:INTERNAL=Ninja' "$BUILD_ROOT/CMakeCache.txt" || ! grep -q 'CMAKE_OBJC_COMPILER:FILEPATH=' "$BUILD_ROOT/CMakeCache.txt"; }; then
+if [ -f "$BUILD_ROOT/CMakeCache.txt" ] && { ! grep -q 'CMAKE_GENERATOR:INTERNAL=Ninja' "$BUILD_ROOT/CMakeCache.txt" || ! grep -q '^CMAKE_OBJC_COMPILER:[A-Z]*=/' "$BUILD_ROOT/CMakeCache.txt"; }; then
   echo "=== reset build dir for clean ObjC/Ninja configure ==="
   rm -rf "$BUILD_ROOT/CMakeFiles" "$BUILD_ROOT/CMakeCache.txt"
 fi
@@ -108,8 +108,6 @@ cmake -G Ninja -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" "$PVDIR" \
   -DCMAKE_HAVE_THREADS_LIBRARY=1 \
   -DCMAKE_USE_PTHREADS_INIT=1 \
   -DCMAKE_CXX_FLAGS=-fobjc-arc \
-  -DCMAKE_OBJCXX_FLAGS=-fobjc-arc \
-  -DCMAKE_OBJC_FLAGS=-fobjc-arc \
   "$@"
 
 echo "=== build (-j$JOBS) ==="
