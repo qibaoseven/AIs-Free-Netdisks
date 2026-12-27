@@ -605,6 +605,10 @@ def call(payload_json: str) -> str:
         fn = FUNCS.get(func)
         if fn is None:
             raise KeyError(f"unknown function: {func}")
+        if func in ("run_status", "get_logs", "stop_tasks"):
+            # 轮询/控制接口不接管全局 sys.stdout，避免打断后台 worker 的实时日志输出
+            result = fn(args)
+            return json.dumps({"ok": True, "result": result, "stdout": "", "stderr": ""}, ensure_ascii=False)
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             result = fn(args)
         return json.dumps({"ok": True, "result": result, "stdout": out.getvalue(), "stderr": err.getvalue()}, ensure_ascii=False)
