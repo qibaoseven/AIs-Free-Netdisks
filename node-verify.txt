@@ -1,0 +1,43 @@
+=== node executable ===
+out/Release/node: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|WEAK_DEFINES|BINDS_TO_WEAK|PIE|HAS_TLV_DESCRIPTORS>
+-rwxr-xr-x 1 runner runner 43M Dec 27 08:28 out/Release/node
+=== static libraries ===
+count=32
+total 105M
+-rw-r--r-- 1 runner runner 1.1M Dec 27 08:28 libabseil.a
+-rw-r--r-- 1 runner runner 582K Dec 27 08:28 libada.a
+-rw-r--r-- 1 runner runner 804K Dec 27 08:28 libbrotli.a
+-rw-r--r-- 1 runner runner 1.9M Dec 27 08:28 libcares.a
+-rw-r--r-- 1 runner runner 150K Dec 27 08:28 libcrdtp.a
+-rw-r--r-- 1 runner runner  23K Dec 27 08:28 libffi.a
+-rw-r--r-- 1 runner runner  32K Dec 27 08:28 libhighway.a
+-rw-r--r-- 1 runner runner  17K Dec 27 08:28 libhistogram.a
+-rw-r--r-- 1 runner runner  74K Dec 27 08:28 libllhttp.a
+-rw-r--r-- 1 runner runner  48K Dec 27 08:28 libmerve.a
+-rw-r--r-- 1 runner runner 2.4K Dec 27 08:28 libnbytes.a
+-rw-r--r-- 1 runner runner 237K Dec 27 08:28 libncrypto.a
+-rw-r--r-- 1 runner runner 3.7K Dec 27 08:28 libncrypto_engine.a
+-rw-r--r-- 1 runner runner 230K Dec 27 08:28 libnghttp2.a
+-rw-r--r-- 1 runner runner  582 Dec 27 08:28 libnode.a
+-rw-r--r-- 1 runner runner  24M Dec 27 08:28 libnode_base.a
+-rw-r--r-- 1 runner runner 8.4M Dec 27 08:28 libopenssl.a
+-rw-r--r-- 1 runner runner 193K Dec 27 08:28 libsimdjson.a
+-rw-r--r-- 1 runner runner 242K Dec 27 08:28 libsimdutf.a
+-rw-r--r-- 1 runner runner 2.3M Dec 27 08:28 libsqlite.a
+-rw-r--r-- 1 runner runner 1.2M Dec 27 08:28 libuv.a
+-rw-r--r-- 1 runner runner  59K Dec 27 08:28 libuvwasi.a
+-rw-r--r-- 1 runner runner  19M Dec 27 08:28 libv8_base_without_compiler.a
+-rw-r--r-- 1 runner runner  21M Dec 27 08:28 libv8_compiler_for_mksnapshot_source_set.a
+-rw-r--r-- 1 runner runner  21M Dec 27 08:28 libv8_initializers.a
+-rw-r--r-- 1 runner runner 240K Dec 27 08:28 libv8_libbase.a
+-rw-r--r-- 1 runner runner 121K Dec 27 08:28 libv8_libplatform.a
+-rw-r--r-- 1 runner runner 2.5M Dec 27 08:28 libv8_snapshot.a
+-rw-r--r-- 1 runner runner 104K Dec 27 08:28 libv8_zlib.a
+-rw-r--r-- 1 runner runner  87K Dec 27 08:28 libzlib.a
+-rw-r--r-- 1 runner runner  22K Dec 27 08:28 libzlib_data_chunk_simd.a
+-rw-r--r-- 1 runner runner 505K Dec 27 08:28 libzstd.a
+=== libnode.a ===
+out/Release/obj/libnode.a: current ar archive
+-rw-r--r-- 1 runner runner 582 Dec 27 08:28 out/Release/obj/libnode.a
+=== version ===
+ci/build-node-collect.sh: line 73: out/Release/node: cannot execute binary file: Exec format error

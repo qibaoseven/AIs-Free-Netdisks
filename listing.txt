@@ -1,0 +1,7 @@
+total 43M
+-rw-r--r-- 1 runner runner 4.4K Dec 27 08:28 build.log.gz
+-rw-r--r-- 1 runner runner    0 Dec 27 08:28 listing.txt
+-rw-r--r-- 1 runner runner  43M Dec 27 08:28 node-dist.tar.gz.part-00
+-rw-r--r-- 1 runner runner 2.4K Dec 27 08:28 node-verify.txt
+-rw-r--r-- 1 runner runner    5 Dec 27 08:28 status.txt
+-rw-r--r-- 1 runner runner  30K Dec 27 08:28 tail.txt
