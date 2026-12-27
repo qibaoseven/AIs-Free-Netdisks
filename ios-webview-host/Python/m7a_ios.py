@@ -13,6 +13,26 @@
 
 from __future__ import annotations
 
+import os
+import sys
+import time
+
+
+def _boot_trace(msg: str) -> None:
+    """启动/崩溃排查：把每一步写到 Documents/m7a-launch.log（与 Swift 端同一文件）。"""
+    try:
+        home = os.environ.get("HOME") or os.path.expanduser("~")
+        path = os.environ.get("M7A_TRACE_FILE") or os.path.join(home, "Documents", "m7a-launch.log")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"[python {time.strftime('%H:%M:%S')}] {msg}\n")
+            f.flush()
+    except Exception:
+        pass
+
+
+_boot_trace("m7a_ios.py top-level begin")
+_boot_trace(f"python={sys.version.split()[0]} executable={sys.executable} argv0={sys.argv[:1]}")
+
 import base64
 import contextlib
 import http.client
@@ -24,6 +44,7 @@ import time
 import traceback
 from collections import deque
 
+_boot_trace("stdlib imports complete")
 APP_VERSION = "1.0.0-ios"
 _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -36,10 +57,11 @@ if not _HOME or _HOME == "~":
     _HOME = tempfile.gettempdir()
 DATA_DIR = os.environ.get("M7A_DATA_DIR") or os.path.join(_HOME, "Documents", "m7a-data")
 os.environ["M7A_DATA_DIR"] = DATA_DIR
+_boot_trace(f"HOME={_HOME} DATA_DIR={DATA_DIR}")
 try:
     os.makedirs(DATA_DIR, exist_ok=True)
-except Exception:
-    pass
+except Exception as exc:
+    _boot_trace(f"makedirs DATA_DIR failed: {exc}")
 _ENV_DEFAULTS = {
     "MARCH7TH_DOCKER_STARTED": "true",
     "MARCH7TH_NON_INTERACTIVE": "1",
@@ -56,15 +78,22 @@ for _pth in (os.path.join(_SRC_DIR, "_vendor"), _SRC_DIR):
         sys.path.insert(0, _pth)
 try:
     os.chdir(_SRC_DIR)
-except Exception:
-    pass
+except Exception as exc:
+    _boot_trace(f"chdir failed: {exc}")
+_boot_trace(f"env+sys.path ready: _SRC_DIR={_SRC_DIR} path0={sys.path[:4]}")
+_boot_trace("import threading begin")
 
 import threading
+_boot_trace("import threading done")
 
 _LOG_RING: "deque[dict]" = deque(maxlen=2000)
 _LOG_SEQ = 0
 _LOG_LOCK = threading.Lock()
 _TEE_ACTIVE = False
+
+
+def _trace(msg: str) -> None:
+    _boot_trace(msg)
 
 
 def _append_log(level: str, msg: str) -> dict:
@@ -210,6 +239,7 @@ _TASK_STEPS = {
 
 def _load_task_catalog():
     """尝试导入随包的 March7thAssistant 的 module.task_catalog；失败返回 None。"""
+    _trace("_load_task_catalog begin")
     try:
         for pth in (os.path.join(_SRC_DIR, "_vendor"), _SRC_DIR):
             if os.path.isdir(pth) and pth not in sys.path:
@@ -218,7 +248,9 @@ def _load_task_catalog():
             os.chdir(_SRC_DIR)  # March7thAssistant 的 module.config 使用 ./assets/... 相对路径
         except Exception:
             pass
+        _trace("import module.task_catalog begin")
         import module.task_catalog as tc  # type: ignore
+        _trace("import module.task_catalog done")
 
         out = []
         group_map = {"每天": "每天", "每周": "每周", "按月和其他": "按月和其他", "限时": "限时", "常驻": "常驻"}
@@ -231,9 +263,12 @@ def _load_task_catalog():
                 continue
             out.append({"id": t.id, "name": name, "subtitle": desc, "group": group_map.get(group, group), "icon": ""})
         if out:
+            _trace(f"_load_task_catalog done count={len(out)}")
             return out
     except Exception as exc:  # noqa: BLE001
+        _trace(f"_load_task_catalog FAILED: {type(exc).__name__}: {exc}")
         _log("warning", f"task_catalog 导入失败（使用内置任务表）: {exc}")
+    _trace("_load_task_catalog fallback to builtin")
     return None
 
 
@@ -397,6 +432,7 @@ def _task_invocations(tasks):
 
 
 def _run_worker(tasks, port, token, skip_echo):
+    _trace(f"_run_worker start tasks={tasks} skip_echo={skip_echo}")
     global _TEE_ACTIVE
     out_tee = _LineTee("info")
     err_tee = _LineTee("error")
@@ -490,6 +526,7 @@ def run_task(args: dict) -> dict:
 
 
 def run_tasks(args: dict) -> dict:
+    _trace(f"run_tasks enter tasks={args.get('tasks')}")
     """异步启动一批任务（同一云游戏会话内完成），Swift 侧通过 run_status 轮询。"""
     tasks = args.get("tasks") or ["daily"]
     return _start_tasks(tasks, int(args.get("port", 0)), str(args.get("token", "")))
@@ -552,14 +589,19 @@ _CAP_CANDIDATES = [
 
 
 def bootstrap(args: dict) -> dict:
+    _trace("bootstrap begin")
     caps = []
     for name in _CAP_CANDIDATES:
+        _trace(f"bootstrap import begin: {name}")
         try:
             __import__(name)
+            _trace(f"bootstrap import ok: {name}")
             caps.append({"name": name, "ok": True})
         except Exception as exc:  # noqa: BLE001
+            _trace(f"bootstrap import FAIL: {name}: {type(exc).__name__}: {exc}")
             caps.append({"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
-    return {
+    _trace("bootstrap list_tasks begin")
+    result = {
         "python": sys.version.split()[0],
         "version": sys.version,
         "executable": sys.executable,
@@ -570,6 +612,8 @@ def bootstrap(args: dict) -> dict:
         "capabilities": caps,
         "task_count": len(list_tasks({})),
     }
+    _trace("bootstrap complete")
+    return result
 
 
 FUNCS = {
@@ -588,7 +632,11 @@ FUNCS = {
 }
 
 
+_boot_trace("m7a_ios.py top-level complete (FUNCS ready)")
+
+
 def call(payload_json: str) -> str:
+    _trace(f"call enter payload_len={len(payload_json or '')}")
     try:
         payload = json.loads(payload_json or "{}")
     except Exception as exc:  # noqa: BLE001
@@ -605,14 +653,20 @@ def call(payload_json: str) -> str:
         fn = FUNCS.get(func)
         if fn is None:
             raise KeyError(f"unknown function: {func}")
+        if not (func in ("run_status", "get_logs") and len(_LOG_RING) > 0):
+            _trace(f"call dispatch func={func}")
         if func in ("run_status", "get_logs", "stop_tasks"):
             # 轮询/控制接口不接管全局 sys.stdout，避免打断后台 worker 的实时日志输出
             result = fn(args)
+            if func == "stop_tasks":
+                _trace(f"call return func={func}")
             return json.dumps({"ok": True, "result": result, "stdout": "", "stderr": ""}, ensure_ascii=False)
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             result = fn(args)
+        _trace(f"call return ok func={func}")
         return json.dumps({"ok": True, "result": result, "stdout": out.getvalue(), "stderr": err.getvalue()}, ensure_ascii=False)
     except BaseException:  # noqa: BLE001
+        _trace(f"call EXCEPTION func={func}: {traceback.format_exc()[:1500]}")
         return json.dumps({
             "ok": False,
             "error": traceback.format_exc(),
