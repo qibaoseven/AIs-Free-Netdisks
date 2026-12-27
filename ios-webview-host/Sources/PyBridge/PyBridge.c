@@ -85,11 +85,15 @@ int m7a_py_init(const char* home, const char* searchPaths, const char* bootstrap
             if (!*item) continue;
             PyObject* w = PyUnicode_DecodeFSDefault(item);
             if (!w) continue;
-            status = PyWideStringList_Append(&config.module_search_paths, PyUnicode_AsWideCharString(w, NULL));
+            wchar_t* ws = PyUnicode_AsWideCharString(w, NULL);
             Py_DECREF(w);
-            if (PyStatus_Exception(status)) {
-                free(copy);
-                goto fail;
+            if (ws) {
+                status = PyWideStringList_Append(&config.module_search_paths, ws);
+                PyMem_Free(ws);
+                if (PyStatus_Exception(status)) {
+                    free(copy);
+                    goto fail;
+                }
             }
         }
         free(copy);
