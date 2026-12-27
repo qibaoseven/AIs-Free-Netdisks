@@ -38,6 +38,11 @@ let package = Package(
             linkerSettings: [
                 .unsafeFlags(["-L\(packageDir)/Vendor/python/lib", "-lpython3.15"]),
                 .linkedLibrary("z"),
+                .linkedLibrary("expat"),
+                .linkedLibrary("sqlite3"),
+                .linkedLibrary("bz2"),
+                .linkedLibrary("lzma"),
+                .linkedLibrary("iconv"),
                 .linkedLibrary("clang_rt.ios"),
             ]
         ),

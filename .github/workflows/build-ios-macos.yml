@@ -40,6 +40,10 @@ jobs:
           fi
           xcodegen --version
 
+      - name: Prepare app inputs (CPython runtime + March7thAssistant sources)
+        run: |
+          bash ci/prepare-app-inputs.sh
+
       - name: Generate Xcode project
         run: |
           cd "$PROJ_DIR"

@@ -41,6 +41,11 @@ targets:
           - "$(inherited)"
           - "$(SRCROOT)/Vendor/python/lib/libpython3.15.a"
           - "-lz"
+          - "-lexpat"
+          - "-lsqlite3"
+          - "-lbz2"
+          - "-llzma"
+          - "-liconv"
     info:
       path: Info.plist
       properties:
