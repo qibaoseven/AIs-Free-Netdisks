@@ -9,7 +9,7 @@ ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
 APP="$ROOT/ios-webview-host"
 PY_TGZ="$ROOT/ci-inputs/dist-python.tar.gz"
 M7A_REPO="${M7A_REPO:-https://github.com/moesnow/March7thAssistant}"
-M7A_REF="${M7A_REF:-main}"
+M7A_REF="${M7A_REF:-3c8cea78b1f6943470c5c874d0a1553f1d4b5860}"
 
 echo "[prepare] app=$APP"
 rm -rf "$APP/Vendor/python" "$APP/Resources/python-runtime" "$APP/Resources/m7a-src"
@@ -95,7 +95,10 @@ echo "[prepare] fetching March7thAssistant ($M7A_REPO @ $M7A_REF)"
 SRC="$WORK/m7a"
 mkdir -p "$SRC"
 if git clone --depth 1 --filter=blob:none --sparse "$M7A_REPO" "$SRC/repo" 2>/dev/null; then
-  git -C "$SRC/repo" sparse-checkout set module tasks utils assets/config assets/cloud assets/model assets/locales >/dev/null 2>&1 || true
+  if [ "$M7A_REF" != "main" ]; then
+    git -C "$SRC/repo" fetch -q --depth 1 origin "$M7A_REF" 2>/dev/null && git -C "$SRC/repo" checkout -q FETCH_HEAD || echo "[prepare] WARNING: pin $M7A_REF fetch failed, using default branch"
+  fi
+  git -C "$SRC/repo" sparse-checkout set module tasks utils assets/config assets/cloud assets/model assets/locales assets/images assets/audio assets/logo assets/agent assets/screenshot assets/app >/dev/null 2>&1 || true
   for d in module tasks utils; do [ -d "$SRC/repo/$d" ] && cp -R "$SRC/repo/$d" "$APP/Resources/m7a-src/$d"; done
   mkdir -p "$APP/Resources/m7a-src/assets"
   for d in config cloud model locales; do [ -d "$SRC/repo/assets/$d" ] && cp -R "$SRC/repo/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
@@ -106,14 +109,29 @@ else
   tar -xzf "$SRC/m7a.tar.gz" -C "$SRC/x" --strip-components=1
   for d in module tasks utils; do [ -d "$SRC/x/$d" ] && cp -R "$SRC/x/$d" "$APP/Resources/m7a-src/$d"; done
   mkdir -p "$APP/Resources/m7a-src/assets"
-  for d in config cloud model locales; do [ -d "$SRC/x/assets/$d" ] && cp -R "$SRC/x/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
+  for d in config cloud model locales images audio logo agent screenshot app; do [ -d "$SRC/x/assets/$d" ] && cp -R "$SRC/x/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
 fi
 cp "$APP/Python/m7a_ios.py" "$APP/Resources/m7a-src/m7a_ios.py"
-# 纯 Python 依赖（无 C 扩展的 wheel，可直接用于 iOS）：ruamel.yaml 供 module.config 读取配置
+# iOS 适配补丁：config 默认 webkit、cloud_webkit 附着 App 内置 WKWebView 宿主、不退出 App
+if [ -f "$ROOT/ci/patches/m7a-ios.patch" ]; then
+  echo "[prepare] applying March7thAssistant iOS patch (WKWebView host attach)"
+  patch -p1 -d "$APP/Resources/m7a-src" --no-backup-if-mismatch < "$ROOT/ci/patches/m7a-ios.patch" || echo "[prepare] WARNING: m7a-ios.patch partially failed"
+fi
+# iOS 版 rapidocr 兼容层（Swift Vision OCR 后端，替换 onnxruntime/OpenVINO/ncnn）
+if [ -d "$APP/Python/rapidocr_shim/rapidocr" ]; then
+  echo "[prepare] installing rapidocr shim (Vision OCR backend)"
+  rm -rf "$SITE/rapidocr"
+  cp -R "$APP/Python/rapidocr_shim/rapidocr" "$SITE/rapidocr"
+fi
+# 纯 Python 依赖（无 C 扩展的 wheel，可直接用于 iOS）：
+#   ruamel.yaml 配置 / selenium 云游戏控制及其纯 Python 依赖 / 其余任务工具包
 mkdir -p "$APP/Resources/m7a-src/_vendor"
-python3 -m pip install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" "markdown" "polib" "qrcode" "websocket-client" "openpyxl" "pypac" "pycryptodomex" 2>/dev/null \
-  || pip3 install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" "markdown" "polib" "qrcode" "websocket-client" "openpyxl" "pypac" "pycryptodomex" 2>/dev/null \
-  || echo "[prepare] WARNING: ruamel.yaml pure-python install skipped"
+PURE_DEPS=(ruamel.yaml markdown polib qrcode websocket-client openpyxl pypac pycryptodomex selenium trio trio-websocket wsproto h11 outcome sortedcontainers attrs sniffio PySocks python-socks typing_extensions)
+python3 -m pip install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "${PURE_DEPS[@]}" 2>&1 | tail -5 \
+  || pip3 install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "${PURE_DEPS[@]}" 2>&1 | tail -5 \
+  || echo "[prepare] WARNING: pure-python deps install skipped"
+# 清理 pip 可能带进来的 Linux 原生 .so（iOS 不可用，保留源码即可）
+find "$APP/Resources/m7a-src/_vendor" -name '*.so' -delete 2>/dev/null || true
 ls "$APP/Resources/m7a-src/_vendor" | head -5
 find "$APP/Resources/m7a-src" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 rm -rf "$APP/Resources/m7a-src/.git"
