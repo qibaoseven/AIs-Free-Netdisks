@@ -8,3 +8,5 @@
 [pytorch use ninja generator 2026-12-27T09:05:40Z]
 
 [pytorch fix ninja PATH 2026-12-27T09:07:37Z]
+
+[pytorch set OBJC/OBJCXX compilers + setuptools 2026-12-27T09:11:04Z]

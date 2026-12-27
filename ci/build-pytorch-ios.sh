@@ -66,8 +66,8 @@ if [ "$USE_LIGHTWEIGHT_DISPATCH" = "1" ]; then LWD=ON; else LWD=OFF; fi
 BUILD_ROOT="${BUILD_ROOT:-$PVDIR/build_ios}"
 INSTALL_PREFIX="$BUILD_ROOT/install"
 mkdir -p "$BUILD_ROOT"
-if [ -f "$BUILD_ROOT/CMakeCache.txt" ] && ! grep -q 'CMAKE_GENERATOR:INTERNAL=Ninja' "$BUILD_ROOT/CMakeCache.txt"; then
-  echo "=== reset build dir for Ninja generator ==="
+if [ -f "$BUILD_ROOT/CMakeCache.txt" ] && { ! grep -q 'CMAKE_GENERATOR:INTERNAL=Ninja' "$BUILD_ROOT/CMakeCache.txt" || ! grep -q 'CMAKE_OBJC_COMPILER:FILEPATH=' "$BUILD_ROOT/CMakeCache.txt"; }; then
+  echo "=== reset build dir for clean ObjC/Ninja configure ==="
   rm -rf "$BUILD_ROOT/CMakeFiles" "$BUILD_ROOT/CMakeCache.txt"
 fi
 cd "$BUILD_ROOT"
@@ -78,6 +78,8 @@ cmake -G Ninja -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" "$PVDIR" \
   -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DBUILD_SHARED_LIBS=OFF \
   -DCMAKE_TOOLCHAIN_FILE="$PVDIR/cmake/iOS.cmake" \
+  -DCMAKE_OBJC_COMPILER="$(xcrun --find clang)" \
+  -DCMAKE_OBJCXX_COMPILER="$(xcrun --find clang++)" \
   -DIOS_PLATFORM=OS \
   -DIOS_ARCH=arm64 \
   -DIOS_DEPLOYMENT_TARGET=17.0 \
