@@ -14,3 +14,5 @@
 [pytorch revert OBJCXX ARC; keep official CXX flags; cancel queued run 2026-12-27T09:22:38Z]
 
 [pytorch checkout Eigen 3.4.0 + python3.15 version patch 2026-12-27T09:39:44Z]
+
+[pytorch retry after runner capacity failure 2026-12-27T09:59:41Z]
