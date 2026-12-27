@@ -69,13 +69,29 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         main.makeKeyAndVisible()
     }
 
+    private func bringMainFrontIfNeeded() {
+        // 调试视图开启时，宿主网页窗口在主线 UI 之上，不能把主界面窗口强行设成 key 而抢走焦点。
+        if host?.debugViewEnabled != true {
+            mainWindow?.makeKeyAndVisible()
+        }
+    }
+
     func sceneWillEnterForeground(_ scene: UIScene) {
         host?.applicationDidBecomeActive()
-        mainWindow?.makeKeyAndVisible()
+        bringMainFrontIfNeeded()
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
-        mainWindow?.makeKeyAndVisible()
+        bringMainFrontIfNeeded()
+    }
+
+    func windowScene(
+        _ windowScene: UIWindowScene,
+        didUpdate previousCoordinateSpace: UICoordinateSpace,
+        interfaceOrientation previousInterfaceOrientation: UIInterfaceOrientation,
+        traitCollection previousTraitCollection: UITraitCollection
+    ) {
+        host?.handleSceneGeometryChange()
     }
 
     func sceneWillResignActive(_ scene: UIScene) {

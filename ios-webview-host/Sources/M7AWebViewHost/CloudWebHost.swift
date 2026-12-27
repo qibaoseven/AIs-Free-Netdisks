@@ -207,6 +207,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     private var savedBrightness: CGFloat?
     private var renderGone = false
     private var webContentCrashCount = 0
+    private var isLayingOutWebView = false
 
     init(config: HostConfig, windowScene: UIWindowScene) {
         self.config = config
@@ -528,8 +529,11 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     }
 
     private func layoutWebContent() {
+        guard !isLayingOutWebView else { return }
         let bounds = rootVC.view.bounds
         guard bounds.width > 1, bounds.height > 1 else { return }
+        isLayingOutWebView = true
+        defer { isLayingOutWebView = false }
         if debugViewEnabled {
             webView.transform = .identity
             webView.frame = CGRect(origin: .zero, size: debugLogicalSize)

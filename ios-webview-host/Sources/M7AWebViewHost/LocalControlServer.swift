@@ -225,6 +225,15 @@ final class LocalControlServer: @unchecked Sendable {
             let fullscreen = body["fullscreen"] as? Bool
             return .json(host.setWindowMode(mode, fullscreen: fullscreen))
 
+        case "/debug_view":
+            let enabled: Bool
+            if let v = body["enabled"] as? Bool {
+                enabled = v
+            } else {
+                enabled = ((body["action"] as? String) ?? "open") != "close"
+            }
+            return .json(host.setDebugViewEnabled(enabled))
+
         case "/probe":
             let res = await host.evalJS(
                 "JSON.stringify({ probe: window.__m7aWebKitBridge ? window.__m7aWebKitBridge.probe() : null, entry: window.__m7aWebKitBridge ? window.__m7aWebKitBridge.entryState() : null })"
