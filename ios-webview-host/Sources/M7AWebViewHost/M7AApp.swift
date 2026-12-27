@@ -207,13 +207,13 @@ struct PhoneRoot: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            OverviewPage(isPad: false)
+            NavigationStack { OverviewPage(isPad: false) }
                 .tabItem { Label("概览", systemImage: "square.grid.2x2.fill") }.tag(AppPage.overview)
-            TasksPage(isPad: false)
+            NavigationStack { TasksPage(isPad: false) }
                 .tabItem { Label("任务", systemImage: "checklist") }.tag(AppPage.tasks)
-            RunPage(isPad: false)
+            NavigationStack { RunPage(isPad: false) }
                 .tabItem { Label("运行", systemImage: "terminal.fill") }.tag(AppPage.run)
-            SettingsPage(isPad: false)
+            NavigationStack { SettingsPage(isPad: false) }
                 .tabItem { Label("设置", systemImage: "gearshape.fill") }.tag(AppPage.settings)
         }
     }
