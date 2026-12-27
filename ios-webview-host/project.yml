@@ -37,9 +37,14 @@ targets:
           - "$(inherited)"
           - "$(SRCROOT)/Sources/PyBridge/include"
           - "$(SRCROOT)/Vendor/python/include/python3.15"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
         OTHER_LDFLAGS:
           - "$(inherited)"
-          - "$(SRCROOT)/Vendor/python/lib/libpython3.15.a"
+          - "-F$(SRCROOT)/Vendor/python"
+          - "-framework"
+          - "Python"
           - "-lz"
           - "-lexpat"
           - "-lsqlite3"

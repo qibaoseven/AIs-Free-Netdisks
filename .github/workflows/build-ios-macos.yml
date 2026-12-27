@@ -84,6 +84,14 @@ jobs:
               bash ci/push-result.sh ci-output-ios-macos ci-out
               exit 1
             fi
+            # 嵌入动态 Python.framework（扩展 .so 依赖 @rpath/Python.framework/Python）
+            if [ -d "$PROJ_DIR/Vendor/python/Python.framework" ]; then
+              mkdir -p "$APP/Frameworks"
+              rm -rf "$APP/Frameworks/Python.framework"
+              cp -R "$PROJ_DIR/Vendor/python/Python.framework" "$APP/Frameworks/"
+            fi
+            otool -L "$APP/$(basename "$APP" .app)" 2>/dev/null >> ci-out/app-verify.txt || true
+            find "$APP/Frameworks" -maxdepth 2 -type f -exec file {} \; >> ci-out/app-verify.txt 2>/dev/null || true
             rm -rf Payload
             mkdir -p Payload
             cp -R "$APP" Payload/

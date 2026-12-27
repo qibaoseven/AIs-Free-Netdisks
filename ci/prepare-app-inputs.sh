@@ -28,7 +28,54 @@ cp -R "$PYDIST/include" "$APP/Vendor/python/include"
 mkdir -p "$APP/Vendor/python/lib"
 cp "$PYDIST/lib/libpython3.15.a" "$APP/Vendor/python/lib/"
 cp -R "$PYDIST/lib/python3.15" "$APP/Resources/python-runtime/lib/python3.15"
+# 动态 Python.framework：dist-python 内所有扩展 .so 均链接 @rpath/Python.framework/Python（MH_DYLIB）
+mkdir -p "$APP/Vendor/python/Python.framework"
+cp "$PYDIST/Python.framework/Python" "$APP/Vendor/python/Python.framework/Python"
+if [ -f "$PYDIST/Python.framework/Info.plist" ]; then
+  cp "$PYDIST/Python.framework/Info.plist" "$APP/Vendor/python/Python.framework/Info.plist"
+else
+  cat > "$APP/Vendor/python/Python.framework/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleExecutable</key><string>Python</string>
+<key>CFBundleIdentifier</key><string>top.m7a.Python</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleName</key><string>Python</string>
+<key>CFBundlePackageType</key><string>FMWK</string>
+<key>CFBundleShortVersionString</key><string>3.15</string>
+<key>CFBundleVersion</key><string>3.15.2</string>
+<key>MinimumOSVersion</key><string>17.0</string>
+</dict></plist>
+PLIST
+fi
 du -sh "$APP/Vendor/python" "$APP/Resources/python-runtime"
+
+# 拉取协作者/CI 已构建好的原生扩展包（Pillow / SciPy），放入 site-packages
+SITE="$APP/Resources/python-runtime/lib/python3.15/site-packages"
+fetch_ci_file() {
+  local branch="$1" file="$2" out="$3"
+  git -C "$ROOT" fetch -q --depth 1 origin "refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null || return 1
+  git -C "$ROOT" show "origin/$branch:$file" > "$out" 2>/dev/null || return 1
+  [ -s "$out" ]
+}
+mkdir -p "$WORK/wheels"
+if fetch_ci_file ci-output-pillow pillow.tar.gz "$WORK/wheels/pillow.tar.gz"; then
+  echo "[prepare] installing PIL from ci-output-pillow ($(du -h "$WORK/wheels/pillow.tar.gz" | cut -f1))"
+  tar -xzf "$WORK/wheels/pillow.tar.gz" -C "$SITE"
+  rm -rf "$SITE/PIL/__pycache__"
+else
+  echo "[prepare] WARNING: ci-output-pillow/pillow.tar.gz not available yet"
+fi
+if fetch_ci_file ci-output-scipy scipy.tar.gz "$WORK/wheels/scipy.tar.gz"; then
+  echo "[prepare] installing scipy from ci-output-scipy ($(du -h "$WORK/wheels/scipy.tar.gz" | cut -f1))"
+  tar -xzf "$WORK/wheels/scipy.tar.gz" -C "$SITE"
+else
+  echo "[prepare] WARNING: ci-output-scipy/scipy.tar.gz not available yet"
+fi
+ls "$SITE" | head -30
+
 ls "$APP/Resources/python-runtime/lib/python3.15/site-packages" | head -20
 
 echo "[prepare] fetching March7thAssistant ($M7A_REPO @ $M7A_REF)"
@@ -51,8 +98,8 @@ fi
 cp "$APP/Python/m7a_ios.py" "$APP/Resources/m7a-src/m7a_ios.py"
 # 纯 Python 依赖（无 C 扩展的 wheel，可直接用于 iOS）：ruamel.yaml 供 module.config 读取配置
 mkdir -p "$APP/Resources/m7a-src/_vendor"
-python3 -m pip install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" 2>/dev/null \
-  || pip3 install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" 2>/dev/null \
+python3 -m pip install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" "markdown" "polib" "qrcode" "websocket-client" "openpyxl" "pypac" "pycryptodomex" 2>/dev/null \
+  || pip3 install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" "markdown" "polib" "qrcode" "websocket-client" "openpyxl" "pypac" "pycryptodomex" 2>/dev/null \
   || echo "[prepare] WARNING: ruamel.yaml pure-python install skipped"
 ls "$APP/Resources/m7a-src/_vendor" | head -5
 find "$APP/Resources/m7a-src" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true

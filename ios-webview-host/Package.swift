@@ -19,7 +19,7 @@ let package = Package(
         ),
     ],
     targets: [
-        // 内嵌 CPython 的 C 桥接层（静态链接 Vendor/python/lib/libpython3.15.a）
+        // 内嵌 CPython 的 C 桥接层（动态链接 Vendor/python/Python.framework，App Frameworks/ 内嵌同款 framework）
         .target(
             name: "PyBridge",
             path: "Sources/PyBridge",
@@ -36,7 +36,7 @@ let package = Package(
                 .swiftLanguageMode(.v5),
             ],
             linkerSettings: [
-                .unsafeFlags(["-L\(packageDir)/Vendor/python/lib", "-lpython3.15"]),
+                .unsafeFlags(["-F\(packageDir)/Vendor/python", "-framework", "Python", "-Xlinker", "-rpath", "-Xlinker", "@executable_path/Frameworks"]),
                 .linkedLibrary("z"),
                 .linkedLibrary("expat"),
                 .linkedLibrary("sqlite3"),
