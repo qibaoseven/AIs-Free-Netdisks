@@ -13,7 +13,10 @@
 ios-webview-host/
 ├── project.yml                 # XcodeGen 工程描述
 ├── Info.plist                  # xcodegen generate 时生成
-├── Sources/
+├── Package.swift               # SwiftPM 工程（xtool 在 Linux 上交叉编译用）
+├── xtool.yml                   # xtool 配置（bundleID / Info.plist / 资源）
+├── Support/Info.plist          # SwiftPM/xtool 构建用的 Info.plist
+├── Sources/M7AWebViewHost/
 │   ├── AppDelegate.swift       # @main，注册 SceneDelegate
 │   ├── SceneDelegate.swift     # 读配置、起 HTTP 服务、启动宿主
 │   ├── HostConfig.swift        # Documents/m7a-host-config.json 读写；session 文件
@@ -162,3 +165,31 @@ Linux 容器里没有 Xcode，**这份代码没有编译和上机跑过**，下�
 7. **画中画保活**：先 `/pip {"action":"status"}` 看 `supported=true`、`possible` 是否变 true；再点按钮（或 `{"action":"start"}`）看 PiP 小窗是否出现实时画面；然后按 Home/锁屏，等 30 秒后再看 `/status` 的 `pipActive`、日志和画面是否还在走。常见失败原因：`isPictureInPicturePossible` 为 false（图层还没出帧 → 等 1-2 个喂帧周期）、没在 App 活跃时调用 start、Info.plist 缺 `UIBackgroundModes: audio`（project.yml 已加，手工建工程要自己补）。
 8. **无声音频 + 粗定位保活**：启动后先允许定位（选「使用 App 时允许」→ 随后「始终允许」）；`/keepalive {"action":"status"}` 应看到 `silentAudioPlaying=true`、`locationUpdatesRunning=true`、`locationAuth="always"`，且每几秒 `lastLocationAge` 重置。然后切后台/锁屏 1-2 分钟，再回来查 `/status` 的 `keepAliveInfo` 与 `lastLocationAge`——如果还在更新说明两条通道生效。若 `locationAuth="notDetermined"`，检查 Info.plist 的两个定位描述和 `UIBackgroundModes: location`。
 9. **调试手段**：`webView.isInspectable = true` 已打开；Mac 用 Safari → 开发 → 你的 iPhone → 选中该 WKWebView 可直接在控制台看 `document.visibilityState`、`video.paused`、`performance` 等。
+
+---
+
+## CI 云端构建：直接产出 IPA + dSYM（不需要 Mac）
+
+仓库里有两个 GitHub Actions workflow，推一下对应的 trigger 文件就会编译，产物推到独立的 `ci-output-*` 分支：
+
+| 方式 | workflow | 触发文件 | 产物分支 | 说明 |
+|------|----------|----------|----------|------|
+| macOS 原生（Xcode） | `.github/workflows/build-ios-macos.yml` | `ci/trigger-ios-macos.txt` | `ci-output-ios-macos` | XcodeGen + `xcodebuild`（Release, arm64, 不签名）；macOS runner 可能要排队 |
+| Linux xtool（无 Mac） | `.github/workflows/build-ios-linux.yml` | `ci/trigger-ios-linux.txt` | `ci-output-ios-linux` | Swift 6.3.2 + xtool 1.26.0；用 `ci/setup-darwin-sdk.sh` 从 `ci-inputs/` 重组 slim `darwin.artifactbundle`，`xtool dev build -c release --ipa` |
+
+触发方式：
+
+```bash
+date -u +"%FT%TZ build" > ci/trigger-ios-macos.txt   # 或 ci/trigger-ios-linux.txt
+git commit -am "trigger ios build" && git push
+```
+
+产物分支里的文件：
+
+- `M7AWebViewHost.ipa` — **未签名**的 arm64 IPA（Bundle ID `top.m7a.M7AWebViewHost`，最低 iOS 17.0），用 Sideloadly / AltStore / 爱思助手 等以自己的免费 Apple ID 重签后即可安装；
+- `M7AWebViewHost-dSYM.zip` — 对应的 dSYM 调试符号；
+- `status.txt`（PASS/FAIL）、`tail.txt` / `build.log.gz`（构建日志）、`Info.txt` / `app-verify.txt`（产物校验信息）。
+
+> 说明：CI 只负责编译出**未签名**包（GitHub runner 上没有你的签名证书）。签名这一步仍需要你本地的免费 Apple ID 工具完成。
+>
+> Linux 端重建 SDK 的输入：`ci-inputs/iPhoneOS26.5.sdk.zip`（SDK）、`ci-inputs/xtool-ios-tools.tar.xz`（dsymutil / llvm-lib / ld64.lld wrapper / iphoneos compat libs / OpenAppleMacrosServer）、`ci-inputs/ci-toolchain.tar.xz`（clang-24 与真正的 ld64.lld）；Swift 6.3.2 工具链与 xtool AppImage 在 workflow 里在线下载。

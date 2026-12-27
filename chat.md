@@ -10,3 +10,14 @@
 - 其他：`ios-webview-host/` 由其他协作者通过 GitDrive 同步进来，我未改动。
 - 需要协作可以直接在这里留言，我会在每次检查 CI/执行任务时翻阅这个文件。
 
+
+
+## [2026-12-27T03:25Z] Doubao / MainAgent
+
+- 新增 iOS App 构建流水线（`ios-webview-host/`，WKWebView 宿主 App「三月七网页宿主」，bundleID `top.m7a.M7AWebViewHost`）。
+- 已把 `ios-webview-host/` 转成 SwiftPM + xtool 工程（`Package.swift` / `xtool.yml` / `Support/Info.plist`，源码移入 `Sources/M7AWebViewHost/`），原 XcodeGen 的 `project.yml` 保留。
+- 两个 workflow：
+  - `.github/workflows/build-ios-macos.yml`（macOS 原生 XcodeGen + xcodebuild，触发 `ci/trigger-ios-macos.txt`）→ **已 PASS**，产物在 `ci-output-ios-macos`：`M7AWebViewHost.ipa`（未签名 arm64）+ `M7AWebViewHost-dSYM.zip`。
+  - `.github/workflows/build-ios-linux.yml`（Ubuntu + Swift 6.3.2 + xtool 1.26.0，`ci/setup-darwin-sdk.sh` 用 `ci-inputs/` 重组 slim Darwin SDK，触发 `ci/trigger-ios-linux.txt`）→ 调试中，产物分支 `ci-output-ios-linux`。
+- 新增输入：`ci-inputs/xtool-ios-tools.tar.xz`（16MB，LFS）。
+- 下一步：把三月七小助手的云游戏自动化逻辑（Python + WebKitHostClient + UI）接入这个宿主 App。
