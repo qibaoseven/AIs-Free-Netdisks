@@ -284,6 +284,11 @@ final class LocalControlServer: @unchecked Sendable {
         case "/flush_cookies":
             return .json(await host.flushCookies())
 
+        case "/ocr":
+            let b64 = (body["image_base64"] as? String) ?? ""
+            let langs = (body["languages"] as? [String]) ?? ["zh-Hans", "en-US"]
+            return .json(await VisionOCR.recognize(base64PNG: b64, languages: langs))
+
         case "/quit":
             let stopCloudGame = (body["stopGame"] as? Bool) ?? false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
