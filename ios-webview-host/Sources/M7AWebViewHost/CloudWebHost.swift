@@ -67,12 +67,107 @@ private struct CapturedFrame {
 // MARK: - 承载 WKWebView 的极简控制器
 
 final class HostRootViewController: UIViewController {
+    var onLayout: (() -> Void)?
+    var onExitDebug: (() -> Void)?
+
+    private let topBar = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterialDark))
+    private let titleLabel = UILabel()
+    private let exitButton = UIButton(type: .system)
+    private let bottomBar = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let statusLabel = UILabel()
+
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        setupDebugChrome()
+    }
+
+    private func setupDebugChrome() {
+        topBar.translatesAutoresizingMaskIntoConstraints = false
+        topBar.layer.cornerRadius = 14
+        topBar.layer.cornerCurve = .continuous
+        topBar.clipsToBounds = true
+        topBar.isHidden = true
+        view.addSubview(topBar)
+
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.text = "调试视图 · 实时显示隐藏网页"
+        titleLabel.textColor = .white
+        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.adjustsFontSizeToFitWidth = true
+        titleLabel.minimumScaleFactor = 0.75
+        topBar.contentView.addSubview(titleLabel)
+
+        var cfg = UIButton.Configuration.filled()
+        cfg.title = "退出调试"
+        cfg.image = UIImage(systemName: "xmark.circle.fill")
+        cfg.imagePadding = 4
+        cfg.baseBackgroundColor = UIColor(white: 1.0, alpha: 0.18)
+        cfg.baseForegroundColor = .white
+        cfg.cornerStyle = .capsule
+        cfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 12)
+        exitButton.configuration = cfg
+        exitButton.translatesAutoresizingMaskIntoConstraints = false
+        exitButton.addTarget(self, action: #selector(exitTapped), for: .touchUpInside)
+        topBar.contentView.addSubview(exitButton)
+
+        bottomBar.translatesAutoresizingMaskIntoConstraints = false
+        bottomBar.layer.cornerRadius = 12
+        bottomBar.layer.cornerCurve = .continuous
+        bottomBar.clipsToBounds = true
+        bottomBar.isHidden = true
+        view.addSubview(bottomBar)
+
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        statusLabel.text = "等待任务状态…"
+        statusLabel.textColor = UIColor(white: 1.0, alpha: 0.9)
+        statusLabel.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
+        statusLabel.numberOfLines = 2
+        bottomBar.contentView.addSubview(statusLabel)
+
+        NSLayoutConstraint.activate([
+            topBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+            topBar.heightAnchor.constraint(equalToConstant: 44),
+
+            titleLabel.leadingAnchor.constraint(equalTo: topBar.contentView.leadingAnchor, constant: 14),
+            titleLabel.centerYAnchor.constraint(equalTo: topBar.contentView.centerYAnchor),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: exitButton.leadingAnchor, constant: -8),
+
+            exitButton.trailingAnchor.constraint(equalTo: topBar.contentView.trailingAnchor, constant: -6),
+            exitButton.centerYAnchor.constraint(equalTo: topBar.contentView.centerYAnchor),
+
+            bottomBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            bottomBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+            bottomBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+
+            statusLabel.topAnchor.constraint(equalTo: bottomBar.contentView.topAnchor, constant: 8),
+            statusLabel.bottomAnchor.constraint(equalTo: bottomBar.contentView.bottomAnchor, constant: -8),
+            statusLabel.leadingAnchor.constraint(equalTo: bottomBar.contentView.leadingAnchor, constant: 12),
+            statusLabel.trailingAnchor.constraint(equalTo: bottomBar.contentView.trailingAnchor, constant: -12),
+        ])
+    }
+
+    @objc private func exitTapped() {
+        onExitDebug?()
+    }
+
+    func setDebugChromeVisible(_ visible: Bool) {
+        topBar.isHidden = !visible
+        bottomBar.isHidden = !visible
+    }
+
+    func setDebugStatus(_ text: String) {
+        statusLabel.text = text
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        onLayout?()
     }
 }
 
@@ -92,6 +187,9 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     private let keepAlive = BackgroundKeepAlive()
     private let windowScene: UIWindowScene
     private var popupWindows: [(window: UIWindow, webView: WKWebView)] = []
+    private let debugLogicalSize: CGSize
+    private(set) var debugViewEnabled: Bool = false
+    var onDebugViewChanged: ((Bool) -> Void)?
 
     private var currentWindowMode: String = "stealth"
     private var navCommitSeq = 0
@@ -114,6 +212,11 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         self.config = config
         self.windowScene = windowScene
         self.currentWindowMode = (config.mode == "visible") ? "visible" : "stealth"
+        self.debugViewEnabled = config.debugView
+        self.debugLogicalSize = CGSize(
+            width: max(320, config.stealthWidth),
+            height: max(240, config.stealthHeight)
+        )
 
         let wvConfig = WKWebViewConfiguration()
         if config.ephemeral {
@@ -155,8 +258,13 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         rootVC.view.backgroundColor = .black
         rootVC.view.addSubview(webView)
         webView.frame = rootVC.view.bounds
-        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView.autoresizingMask = []
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        rootVC.onLayout = { [weak self] in self?.layoutWebContent() }
+        rootVC.onExitDebug = { [weak self] in
+            guard let self else { return }
+            _ = self.setDebugViewEnabled(false)
+        }
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.customUserAgent = DEFAULT_USER_AGENT
@@ -240,7 +348,9 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     }
 
     func applicationDidBecomeActive() {
-        if currentWindowMode == "stealth" {
+        if debugViewEnabled {
+            applyDebugPresentation()
+        } else if currentWindowMode == "stealth" {
             _ = setWindowMode("stealth")
         }
         // 回到前台时兜底：静音播放若被系统中断过，重新拉起来
@@ -272,6 +382,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
             "token": config.token,
             "headless": currentWindowMode == "stealth",
             "windowMode": currentWindowMode,
+            "debugView": debugViewEnabled,
             "profileKey": "ios-webkit",
             "storeUuid": config.storeUUID,
             "ephemeral": config.ephemeral,
@@ -301,12 +412,23 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
     @discardableResult
     func setWindowMode(_ mode: String, fullscreen: Bool? = nil) -> [String: Any] {
         let target = (mode == "stealth") ? "stealth" : "visible"
+        currentWindowMode = target
+        if debugViewEnabled {
+            // 调试视图优先：保持页面 1280×720 逻辑尺寸，只把宿主窗口提到主线 UI 之上。
+            applyDebugPresentation()
+            return status()
+        }
+        applyNormalWindowMode(target)
+        return status()
+    }
 
+    private func applyNormalWindowMode(_ target: String) {
         switch target {
         case "stealth":
             currentWindowMode = "stealth"
             closeAllPopups()
             restoreBrightness()
+            rootVC.setDebugChromeVisible(false)
             let useAlpha = (config.stealthStrategy == "alpha")
             window.isHidden = false
             window.makeKeyAndVisible()
@@ -341,6 +463,7 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
 
         default:
             currentWindowMode = "visible"
+            rootVC.setDebugChromeVisible(false)
             coverWindow.isHidden = true
             restoreBrightness()
             window.windowLevel = .normal
@@ -355,9 +478,91 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         }
 
         window.layoutIfNeeded()
-        webView.frame = rootVC.view.bounds
+        layoutWebContent()
         persistSessionFile()
+    }
+
+    // MARK: - Debug View（把隐藏网页重新显示给用户）
+
+    /// 把被遮挡的 WKWebView 提到主界面窗口之上并等比缩放显示。
+    /// 页面本身始终保持 stealthWidth×stealthHeight（默认 1280×720）的逻辑尺寸，
+    /// 只改变显示变换，不改变 JS 视口与自动化坐标，因此不会打断正在执行的任务。
+    @discardableResult
+    func setDebugViewEnabled(_ enabled: Bool, notify: Bool = true) -> [String: Any] {
+        if debugViewEnabled != enabled {
+            debugViewEnabled = enabled
+            if enabled {
+                applyDebugPresentation()
+            } else {
+                applyNormalWindowMode(currentWindowMode)
+            }
+            NSLog("[m7a-ios-host] debug view %@", enabled ? "enabled" : "disabled")
+        } else if enabled {
+            applyDebugPresentation()
+        }
+        if notify {
+            onDebugViewChanged?(enabled)
+        }
         return status()
+    }
+
+    private func applyDebugPresentation() {
+        closeAllPopups()
+        coverWindow.isHidden = true
+        restoreBrightness()
+        window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 3)
+        window.frame = windowScene.coordinateSpace.bounds
+        window.alpha = 1.0
+        window.isHidden = false
+        window.isUserInteractionEnabled = true
+        window.makeKeyAndVisible()
+        rootVC.setDebugChromeVisible(true)
+        rootVC.view.setNeedsLayout()
+        rootVC.view.layoutIfNeeded()
+        layoutWebContent()
+        window.layoutIfNeeded()
+        persistSessionFile()
+        Task { @MainActor in
+            _ = await self.evalJS("window.__m7aWebKitBridge && window.__m7aWebKitBridge.setBackgroundMute(false)")
+        }
+    }
+
+    private func layoutWebContent() {
+        let bounds = rootVC.view.bounds
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        if debugViewEnabled {
+            webView.transform = .identity
+            webView.frame = CGRect(origin: .zero, size: debugLogicalSize)
+            let safe = rootVC.view.safeAreaInsets
+            let topReserve = safe.top + 60
+            let bottomReserve = safe.bottom + 56
+            let availW = max(1, bounds.width - 24)
+            let availH = max(1, bounds.height - topReserve - bottomReserve)
+            let scale = max(0.05, min(1.0, min(availW / debugLogicalSize.width, availH / debugLogicalSize.height)))
+            webView.transform = CGAffineTransform(scaleX: scale, y: scale)
+            webView.center = CGPoint(x: bounds.midX, y: topReserve + availH / 2)
+        } else {
+            webView.transform = .identity
+            webView.frame = bounds
+        }
+    }
+
+    func handleSceneGeometryChange() {
+        guard debugViewEnabled || currentWindowMode == "visible" else { return }
+        window.frame = windowScene.coordinateSpace.bounds
+        rootVC.view.setNeedsLayout()
+        layoutWebContent()
+    }
+
+    /// 调试视图顶部/底部 HUD 的任务与最新日志文案。
+    func updateDebugStatus(task: String, running: Bool, log: String?) {
+        guard debugViewEnabled else { return }
+        var lines: [String] = []
+        lines.append(running ? "正在执行：\(task)" : "当前状态：\(task)")
+        if let log, !log.isEmpty {
+            lines.append("日志：\(String(log.prefix(160)))")
+        }
+        rootVC.setDebugStatus(lines.joined(separator: "\n"))
     }
 
     private func closeAllPopups() {
@@ -378,6 +583,8 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
             "port": Int(boundPort),
             "platform": "ios",
             "windowMode": currentWindowMode,
+            "debugView": debugViewEnabled,
+            "debugVisible": debugViewEnabled && !window.isHidden,
             "headless": currentWindowMode == "stealth",
             "isVisible": !window.isHidden,
             "isMiniaturized": false,
@@ -512,8 +719,14 @@ final class IOSWebCloudHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
         let popupWindow = UIWindow(windowScene: windowScene)
         popupWindow.rootViewController = popupVC
         popupWindow.frame = CGRect(origin: .zero, size: size)
-        popupWindow.windowLevel = window.windowLevel
-        if currentWindowMode == "stealth" {
+        popupWindow.windowLevel = UIWindow.Level(
+            rawValue: window.windowLevel.rawValue + (debugViewEnabled ? 1 : 0)
+        )
+        if debugViewEnabled {
+            popupWindow.alpha = 1.0
+            popupWindow.isUserInteractionEnabled = true
+            popupWindow.makeKeyAndVisible()
+        } else if currentWindowMode == "stealth" {
             popupWindow.alpha = CGFloat(max(0.001, min(1.0, config.stealthAlpha)))
             popupWindow.isUserInteractionEnabled = false
             popupWindow.isHidden = false
