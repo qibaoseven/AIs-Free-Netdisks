@@ -49,6 +49,12 @@ else
   for d in config cloud model locales; do [ -d "$SRC/x/assets/$d" ] && cp -R "$SRC/x/assets/$d" "$APP/Resources/m7a-src/assets/$d"; done
 fi
 cp "$APP/Python/m7a_ios.py" "$APP/Resources/m7a-src/m7a_ios.py"
+# 纯 Python 依赖（无 C 扩展的 wheel，可直接用于 iOS）：ruamel.yaml 供 module.config 读取配置
+mkdir -p "$APP/Resources/m7a-src/_vendor"
+python3 -m pip install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" 2>/dev/null \
+  || pip3 install --quiet --disable-pip-version-check --no-deps --target "$APP/Resources/m7a-src/_vendor" "ruamel.yaml" 2>/dev/null \
+  || echo "[prepare] WARNING: ruamel.yaml pure-python install skipped"
+ls "$APP/Resources/m7a-src/_vendor" | head -5
 find "$APP/Resources/m7a-src" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 rm -rf "$APP/Resources/m7a-src/.git"
 echo "[prepare] m7a-src tree:"; ls "$APP/Resources/m7a-src"; du -sh "$APP/Resources/m7a-src"

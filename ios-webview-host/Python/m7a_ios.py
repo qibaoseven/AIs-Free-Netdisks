@@ -130,8 +130,13 @@ _TASK_STEPS = {
 def _load_task_catalog():
     """尝试导入随包的 March7thAssistant 的 module.task_catalog；失败返回 None。"""
     try:
-        if _SRC_DIR not in sys.path:
-            sys.path.insert(0, _SRC_DIR)
+        for pth in (os.path.join(_SRC_DIR, "_vendor"), _SRC_DIR):
+            if os.path.isdir(pth) and pth not in sys.path:
+                sys.path.insert(0, pth)
+        try:
+            os.chdir(_SRC_DIR)  # March7thAssistant 的 module.config 使用 ./assets/... 相对路径
+        except Exception:
+            pass
         import module.task_catalog as tc  # type: ignore
 
         out = []
