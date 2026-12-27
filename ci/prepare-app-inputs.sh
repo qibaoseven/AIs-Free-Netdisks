@@ -117,6 +117,10 @@ cp "$APP/Python/m7a_ios.py" "$APP/Resources/m7a-src/m7a_ios.py"
 if [ ! -f "$APP/Resources/m7a-src/main.py" ]; then
   echo "[prepare] ERROR: March7thAssistant main.py missing after copy"; ls "$APP/Resources/m7a-src"; exit 1
 fi
+if [ ! -d "$APP/Resources/m7a-src/assets/images" ] || [ -z "$(ls -A "$APP/Resources/m7a-src/assets/images" 2>/dev/null)" ]; then
+  echo "[prepare] WARNING: assets/images missing (template matching will fail)"
+fi
+echo "[prepare] m7a assets: $(ls "$APP/Resources/m7a-src/assets" | tr '\n' ' ')"
 # iOS 适配补丁：config 默认 webkit、cloud_webkit 附着 App 内置 WKWebView 宿主、不退出 App
 if [ -f "$ROOT/ci/patches/m7a-ios.patch" ]; then
   echo "[prepare] applying March7thAssistant iOS patch (WKWebView host attach)"
