@@ -1,0 +1,111 @@
+name: Build PyTorch 2.8.0 iOS arm64 (Metal/MPS)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/trigger-pytorch.txt'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: pytorch-ios-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Show toolchain
+        shell: bash
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+          cmake --version | head -1
+          python3 --version
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          brew list automake >/dev/null 2>&1 || brew install automake
+          brew list libtool >/dev/null 2>&1 || brew install libtool
+          python3 -m pip install --user --break-system-packages -q pyyaml typing_extensions || python3 -m pip install --user -q pyyaml typing_extensions || true
+          cmake --version | head -1
+          python3 -c 'import yaml; print("pyyaml", yaml.__version__)' || true
+
+      - name: Restore PyTorch build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: work/pytorch
+          key: pytorch-ios-v2.8.0-v1-${{ github.run_id }}
+          restore-keys: |
+            pytorch-ios-v2.8.0-v1-
+
+      - name: Build PyTorch for iOS arm64 with Metal
+        id: build
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          bash ci/build-pytorch-ios.sh 2>&1 | tee pytorch-build.log
+
+      - name: Prepare result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-out
+          if [ -f pytorch-build.log ]; then
+            gzip -9 -c pytorch-build.log > ci-out/build.log.gz || true
+            tail -300 pytorch-build.log > ci-out/tail.txt || true
+          fi
+          if [ "${{ steps.build.outcome }}" = "success" ] && [ -d build-out/pytorch-dist ]; then
+            cp build-out/pytorch-verify.txt ci-out/ 2>/dev/null || true
+            tar -C build-out -czf ci-out/pytorch-ios-arm64-metal.tar.gz pytorch-dist
+            python3 - <<'PY'
+import os
+src='ci-out/pytorch-ios-arm64-metal.tar.gz'
+size=os.path.getsize(src)
+chunk=85*1024*1024
+with open(src,'rb') as f:
+    i=0
+    while True:
+        b=f.read(chunk)
+        if not b: break
+        open(f'{src}.part-{i:02d}','wb').write(b)
+        i+=1
+os.remove(src)
+print('split into', i, 'parts, total', size)
+PY
+            echo PASS > ci-out/status.txt
+          else
+            echo FAIL > ci-out/status.txt
+          fi
+          ls -lh ci-out > ci-out/listing.txt || true
+          bash ci/push-result.sh ci-output-pytorch ci-out
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Save PyTorch build cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: work/pytorch
+          key: pytorch-ios-v2.8.0-v1-${{ github.run_id }}
+
+      - name: Fail job if build failed
+        if: steps.build.outcome != 'success'
+        shell: bash
+        run: exit 1
