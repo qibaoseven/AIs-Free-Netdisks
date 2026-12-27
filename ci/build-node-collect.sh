@@ -31,6 +31,14 @@ python3 configure.py \
   --openssl-no-asm --v8-lite-mode --v8-disable-maglev --v8-options=--jitless \
   --without-node-code-cache --without-node-snapshot --ninja
 
+# Keep cached objects valid across runs: the source tarball, iOS patch, and
+# configure-generated headers are freshly written on every runner, but the
+# cached out/Release objects already reflect the same contents. Give all
+# non-output inputs an older timestamp so ninja only rebuilds the objects that
+# are actually missing (e.g. crypto_context.cc) and links node.
+find "$NODE_DIR" -path "$NODE_DIR/out" -prune -o -type f -exec touch -h -d '2025-01-01T00:00:00Z' {} +
+find "$NODE_DIR/out/Release/gen" -type f -exec touch -h -d '2025-01-01T00:00:00Z' {} + 2>/dev/null || true
+
 echo "=== ninja node target (-j$JOBS) ==="
 ninja -C out/Release -j"$JOBS" node
 

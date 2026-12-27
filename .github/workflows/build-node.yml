@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ios-node-build-v5
+  group: ios-node-build-v6
   cancel-in-progress: false
 
 jobs:
