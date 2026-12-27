@@ -17,7 +17,6 @@ TC="${1:?usage: setup-darwin-sdk.sh <swift-toolchain-root>}"
 TC_SWIFT="$TC/usr/lib/swift"
 TC_CLANG="$TC/usr/lib/clang/21"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-SDK_DIR="$(dirname "$XDG_CONFIG_HOME")/.config"  # placeholder, replaced below
 B="$XDG_CONFIG_HOME/swiftpm/swift-sdks/darwin.artifactbundle"
 
 [ -x "$TC/usr/bin/swiftc" ] || { echo "swiftc not found under $TC/usr/bin" >&2; exit 1; }
