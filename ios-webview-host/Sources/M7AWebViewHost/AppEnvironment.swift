@@ -329,12 +329,12 @@ final class AppEnvironment: ObservableObject {
         guard running else { return }
         log("正在请求停止…（等待当前动作安全中断）", .warning)
         python.call("stop_tasks", [:]) { [weak self] r in
-            guard let self else { return }
-            if r.ok {
-                // 继续由 runTask 的轮询循环报告最终状态
-            } else {
-                let msg = (r.result as? [String: Any])?["error"] as? String ?? r.error ?? "未知错误"
-                self.log("停止指令发送失败：\(msg)", .error)
+            Task { @MainActor in
+                guard let self else { return }
+                if !r.ok {
+                    let msg = (r.result as? [String: Any])?["error"] as? String ?? r.error ?? "未知错误"
+                    self.log("停止指令发送失败：\(msg)", .error)
+                }
             }
         }
     }
