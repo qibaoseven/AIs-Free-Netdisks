@@ -98,10 +98,12 @@ final class AppEnvironment: ObservableObject {
         log("宿主控制服务已就绪 · 127.0.0.1:\(port)", .success)
         log("运行模式：\(config.mode == "stealth" ? "隐身（有头看不见）" : "可见窗口") · 策略：\(config.stealthStrategy)", .info)
         python.start { [weak self] in
-            guard let self else { return }
-            self.refreshPythonBootstrap()
-            self.refreshStatus()
-            self.probePage()
+            Task { @MainActor in
+                guard let self else { return }
+                self.refreshPythonBootstrap()
+                self.refreshStatus()
+                self.probePage()
+            }
         }
         statusTimer?.invalidate()
         statusTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
@@ -193,7 +195,7 @@ final class AppEnvironment: ObservableObject {
     // MARK: Python 调用
 
     private func pythonCall(_ fn: String, _ args: [String: Any]) async -> PythonRuntime.CallResult {
-        await withCheckedContinuation { cont in
+        await withCheckedContinuation { (cont: CheckedContinuation<PythonRuntime.CallResult, Never>) in
             python.call(fn, args) { cont.resume(returning: $0) }
         }
     }

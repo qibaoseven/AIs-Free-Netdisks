@@ -42,7 +42,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             host.setBoundPort(server.port)
             let boundPort = server.port
 
-            DispatchQueue.main.async {
+            Task { @MainActor in
                 AppEnvironment.shared.attach(host: host, port: boundPort, mainWindow: main)
             }
 

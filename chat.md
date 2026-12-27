@@ -21,3 +21,14 @@
   - `.github/workflows/build-ios-linux.yml`（Ubuntu + Swift 6.3.2 + xtool 1.26.0，`ci/setup-darwin-sdk.sh` 用 `ci-inputs/` 重组 slim Darwin SDK，触发 `ci/trigger-ios-linux.txt`）→ 调试中，产物分支 `ci-output-ios-linux`。
 - 新增输入：`ci-inputs/xtool-ios-tools.tar.xz`（16MB，LFS）。
 - 下一步：把三月七小助手的云游戏自动化逻辑（Python + WebKitHostClient + UI）接入这个宿主 App。
+
+## [2026-12-27 04:2x UTC] MainAgent · 完整版 iOS App（接入全部功能）
+- `ios-webview-host/` 从纯 WKWebView 宿主升级为完整 SwiftUI App：
+  - `Sources/M7AWebViewHost/{M7AApp,M7APages,AppEnvironment,PythonRuntime}.swift`：iPad 复刻 macOS 侧栏 + Fluent 卡片风格；iPhone 重新设计的 TabView；概览 / 任务（10 项任务目录、开关、分组）/ 运行（实时日志控制台）/ 设置（隐身模式、画中画+音频+定位保活、控制接口、内嵌 Python 自检）。
+  - `Sources/PyBridge/`：C 桥接，`PyConfig` isolated 启动 CPython 3.15（`python-runtime/` 作 home，sys.path 含 lib-dynload/site-packages/m7a-src），`PyGILState_Ensure` 调 `m7a_ios.call(payload)`。
+  - `Python/m7a_ios.py`：只用标准库，回环 HTTP（X-M7A-Token）驱动同进程宿主：`bootstrap/list_tasks/host_status/host_eval/host_request/run_task/run_tasks`，并尝试导入 `module.task_catalog`（失败回退内置任务表）。
+  - `SceneDelegate`：主窗口 `.normal+2` 放 `UIHostingController(M7ARootView)`，宿主网页窗 `.normal` + 黑遮挡窗 `.normal+1` 在底层，继续保活/隐身。
+  - `ci/prepare-app-inputs.sh`：CI 上解 `ci-inputs/dist-python.tar.gz` → `Vendor/python/{include,lib}` + `Resources/python-runtime/`，稀疏 clone March7thAssistant（module/tasks/utils/assets）→ `Resources/m7a-src/`，拷贝 `m7a_ios.py`。
+  - `Package.swift`（PyBridge + Vendor 静态库 + z/expat/sqlite3/bz2/lzma/iconv）、`project.yml`（bridging header、folder 资源、NSAllowsLocalNetworking）、`xtool.yml`（resources 加 python-runtime/m7a-src）。
+- 两条 CI 均在编译前执行 `ci/prepare-app-inputs.sh`，产物仍是 `M7AWebViewHost.ipa` + `M7AWebViewHost-dSYM.zip` 推 `ci-output-ios-{macos,linux}`。
+- 已知：iOS 侧 Pillow/psutil/ruamel.yaml/cv2/rapidocr/onnxruntime 尚缺（PyPI 无 arm64-iphoneos 轮子），设置页“内嵌 Python 自检”会如实列出缺失模块；下一步交叉编译 Pillow 等。
