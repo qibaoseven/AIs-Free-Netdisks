@@ -111,7 +111,10 @@ rm -rf build
   --disable-freetype --disable-webp --disable-avif --disable-xcb --disable-lcms \
   --disable-tiff --disable-jpeg2000 --disable-imagequant
 
-BUILT="$PIL_SRC/build/lib.ios-17.0-arm64-iphoneos-cpython-315/PIL"
+# build/ dir cache-tag follows the host Python (e.g. cpython-314 on the CI
+# runner) whereas the extension suffix is always cpython-315-iphoneos.so.
+BUILT="$(ls -d "$PIL_SRC"/build/lib.ios-*/PIL 2>/dev/null | head -n1)"
+[ -n "$BUILT" ] && [ -d "$BUILT" ] || { echo "Pillow build output dir not found"; ls -la "$PIL_SRC/build" || true; exit 1; }
 OUT="$ROOT/build-out/pillow"
 rm -rf "$OUT"; mkdir -p "$OUT"
 cp -R "$PIL_SRC/src/PIL" "$OUT/PIL"
