@@ -1,1 +1,1 @@
-debug view switch build 2026-12-27T06:00:06Z
+full launch trace + app icon + debug view build 2026-12-27T06:07:27Z
