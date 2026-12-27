@@ -1,0 +1,4 @@
+#ifndef _PSUTIL_SHIM_KERN_CONTROL_H
+#define _PSUTIL_SHIM_KERN_CONTROL_H
+#define MAX_KCTL_NAME 96
+#endif
