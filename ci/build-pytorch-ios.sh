@@ -52,10 +52,14 @@ if [ "$USE_LIGHTWEIGHT_DISPATCH" = "1" ]; then LWD=ON; else LWD=OFF; fi
 BUILD_ROOT="${BUILD_ROOT:-$PVDIR/build_ios}"
 INSTALL_PREFIX="$BUILD_ROOT/install"
 mkdir -p "$BUILD_ROOT"
+if [ -f "$BUILD_ROOT/CMakeCache.txt" ] && ! grep -q 'CMAKE_GENERATOR:INTERNAL=Ninja' "$BUILD_ROOT/CMakeCache.txt"; then
+  echo "=== reset build dir for Ninja generator ==="
+  rm -rf "$BUILD_ROOT/CMakeFiles" "$BUILD_ROOT/CMakeCache.txt"
+fi
 cd "$BUILD_ROOT"
 
 echo "=== cmake configure PyTorch $VER iOS arm64 (Metal ON, LITE=$LITE, JOBS=$JOBS) ==="
-cmake "$PVDIR" \
+cmake -G Ninja "$PVDIR" \
   -DCMAKE_INSTALL_PREFIX="$INSTALL_PREFIX" \
   -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DBUILD_SHARED_LIBS=OFF \
@@ -93,7 +97,7 @@ cmake "$PVDIR" \
   "$@"
 
 echo "=== build (-j$JOBS) ==="
-cmake --build . --target install -- "-j$JOBS"
+cmake --build . --target install --parallel "$JOBS"
 
 echo "=== package output ==="
 OUT_ROOT="$ROOT/build-out"
