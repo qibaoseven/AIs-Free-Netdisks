@@ -101,3 +101,10 @@
 - 新 macOS-15 CI run `52065113370`（commit `ec73b54`，trigger 05:50:21Z）PASS；产物已下载至 `output/ios-full-v3/`。
 - 新 IPA：90MB，6991 files / 216.9MB 解压，arm64/iOS17+；含 `m7a-src/assets/images`(599)、audio(2)、logo(9)、app(260)、screenshot(6)；Python.framework 5.68MB @rpath；main.py/dynamic_guide.py、selenium/ruamel/rapidocr shim、PIL/psutil/scipy/cv2、VisionOCR.swift /ocr、AppEnvironment 异步轮询与 MainActor stop 修复均在包内；dSYM UUID `8eb7feb873cc3b1891911b0fa4bd6a0a` 与主二进制一致。
 - 已生成中文命名交付副本：`三月七小助手-iOS-1.0.0-full.ipa` / `三月七小助手-iOS-1.0.0-dSYM.zip`。尚未真机运行验证（Linux 环境无法执行 iOS 二进制），需用户免费 Apple ID 侧载签名后实测。
+
+## [2026-12-27 ~06:10Z] MainAgent：调试视图 + AppIcon + 全量启动/崩溃插桩
+
+- **调试开关**：设置页「显示隐藏网页（调试视图）」/ 运行页眼睛按钮 / `POST /debug_view`，开启后把隐藏的 WKWebView 宿主提到最前（normal+3），逻辑视口保持 1280×720，只缩放显示，不改自动化坐标；顶部 HUD「退出调试」。
+- **图片**：新增 `Resources/Assets.xcassets`（AppIcon 1024 粉色吉祥物图标 + Mascot imageset），`project.yml` 接入 Resources；概览 hero 与 iPad 侧栏品牌头使用 `Image("Mascot")`。
+- **全量插桩**：新增 `LaunchTrace.swift`，在 `AppDelegate.init` 最早安装，统一写 `Documents/m7a-launch.log`（同时 stderr 重定向到 `Documents/m7a-stderr.log`，注册 SIGSEGV/SIGABRT/SIGBUS/SIGILL/SIGTRAP/SIGFPE 与 NSUncaughtExceptionHandler）。Swift 生命周期（AppDelegate/SceneDelegate/CloudWebHost/PythonRuntime/AppEnvironment/LocalControlServer）、C bridge（`m7a_trace`）和 `m7a_ios.py`（`_boot_trace/_trace`）全链路打点。
+- CI 触发：`ci/trigger-ios-macos15.txt` = `full launch trace + app icon + debug view build 2026-12-27T06:07:27Z`，run `52066839623` 已排队（排在旧 debug view run `52066076940` 之后）。等待构建后验证 `Assets.car` / `CFBundleIcons` 与日志插桩字符串。
