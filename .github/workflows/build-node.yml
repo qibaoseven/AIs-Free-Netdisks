@@ -27,9 +27,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: work/node-v26.15.1/out/Release
-          key: node-out-${{ hashFiles('ios-native/patches/node-v26.15.1-ios.patch', 'ci/build-node-collect.sh', 'ci/lib.sh', 'ci/host-cc-group.sh', 'ci/host-cxx-group.sh') }}-${{ github.run_id }}
+          key: node-out-v1-${{ github.run_id }}
           restore-keys: |
-            node-out-${{ hashFiles('ios-native/patches/node-v26.15.1-ios.patch', 'ci/build-node-collect.sh', 'ci/lib.sh', 'ci/host-cc-group.sh', 'ci/host-cxx-group.sh') }}-
+            node-out-v1-
 
       - name: Install host build dependencies
         run: |
@@ -77,7 +77,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: work/node-v26.15.1/out/Release
-          key: node-out-${{ hashFiles('ios-native/patches/node-v26.15.1-ios.patch', 'ci/build-node-collect.sh', 'ci/lib.sh', 'ci/host-cc-group.sh', 'ci/host-cxx-group.sh') }}-${{ github.run_id }}
+          key: node-out-v1-${{ github.run_id }}
 
       - name: Fail job if build failed
         if: steps.build.outcome != 'success'
