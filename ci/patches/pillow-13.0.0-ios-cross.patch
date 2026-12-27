@@ -1,0 +1,20 @@
+--- a/setup.py
++++ b/setup.py
+@@ -279,6 +279,8 @@
+ 
+ 
+ def _pkg_config(name: str) -> tuple[list[str], list[str]] | None:
++    if os.environ.get("IOS_TARGET_PYTHON") == "1":
++        return None
+     command = os.environ.get("PKG_CONFIG", "pkg-config")
+     for keep_system in (True, False):
+         try:
+@@ -484,6 +486,8 @@
+         return sdk_path
+ 
+     def get_ios_sdk_path(self) -> str:
++        if os.environ.get("IOS_SDK"):
++            return os.environ["IOS_SDK"]
+         try:
+             sdk = sys.implementation._multiarch.split("-")[-1]
+             _dbg("Using %s SDK", sdk)

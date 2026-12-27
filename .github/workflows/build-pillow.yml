@@ -1,0 +1,62 @@
+name: Build Pillow 13 for iOS
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/trigger-pillow.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-pillow-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential ninja-build cmake pkg-config python3-venv python3-pip unzip xz-utils patchelf curl file ca-certificates
+          echo "python: $(python3 --version)"
+          for t in llvm-ar llvm-ranlib llvm-strip; do command -v $t || true; done
+
+      - name: Build Pillow 13 for iOS arm64
+        id: build
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          bash ci/build-pillow-collect.sh 2>&1 | tee pillow-build.log
+
+      - name: Prepare result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-out
+          gzip -9 -c pillow-build.log > ci-out/build.log.gz || true
+          tail -300 pillow-build.log > ci-out/tail.txt || true
+          if [ "${{ steps.build.outcome }}" = "success" ]; then
+            echo PASS > ci-out/status.txt
+          else
+            echo FAIL > ci-out/status.txt
+          fi
+          if [ -f build-out/pillow-verify.txt ]; then cp build-out/pillow-verify.txt ci-out/ || true; fi
+          ls -lh ci-out > ci-out/listing.txt
+          bash ci/push-result.sh ci-output-pillow ci-out
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Fail job if build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
