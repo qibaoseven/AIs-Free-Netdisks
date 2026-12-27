@@ -1576,4 +1576,282 @@ def drawContours(image, contours, contourIdx, color, thickness=1, lineType=8, hi
     return image
 
 
+
+# ---------------------------------------------------------------------------
+# Additions for RapidOCR (fillPoly/minAreaRect/boxPoints/mean/invert/etc.)
+# ---------------------------------------------------------------------------
+FONT_HERSHEY_SIMPLEX = 0
+FONT_HERSHEY_PLAIN = 1
+FONT_HERSHEY_DUPLEX = 2
+FONT_HERSHEY_COMPLEX = 3
+FONT_HERSHEY_TRIPLEX = 4
+FONT_HERSHEY_COMPLEX_SMALL = 5
+FONT_HERSHEY_SCRIPT_SIMPLEX = 6
+FONT_HERSHEY_SCRIPT_COMPLEX = 7
+
+
+def dilate(src, kernel, dst=None, anchor=None, iterations=1, borderType=BORDER_CONSTANT, borderValue=0):
+    return _morph_op(src, MORPH_DILATE, kernel, iterations)
+
+
+def erode(src, kernel, dst=None, anchor=None, iterations=1, borderType=BORDER_CONSTANT, borderValue=0):
+    return _morph_op(src, MORPH_ERODE, kernel, iterations)
+
+
+def mean(src, mask=None):
+    a = _to_ndarray(src).astype(_np.float64)
+    if mask is not None:
+        m = _to_ndarray(mask)
+        if m.ndim == a.ndim + 1:
+            m = m[..., 0]
+        sel = m > 0
+        if not _np.any(sel):
+            return (0.0, 0.0, 0.0, 0.0)
+        if a.ndim == 2:
+            vals = [float(a[sel].mean())]
+        else:
+            vals = [float(a[..., c][sel].mean()) for c in range(a.shape[2])]
+    else:
+        if a.ndim == 2:
+            vals = [float(a.mean())]
+        else:
+            vals = [float(a[..., c].mean()) for c in range(a.shape[2])]
+    vals = (vals + [0.0, 0.0, 0.0, 0.0])[:4]
+    return tuple(vals)
+
+
+def _as_poly_list(pts):
+    p = _to_ndarray(pts)
+    if isinstance(pts, (list, tuple)):
+        # list of polygons or a single Nx2 array/list
+        if len(pts) > 0 and isinstance(pts[0], (list, tuple, _np.ndarray)):
+            arr0 = _np.asarray(pts[0])
+            if arr0.ndim == 2 and arr0.shape[-1] == 2:
+                return [ _np.asarray(x).reshape(-1, 2) for x in pts ]
+    return [p.reshape(-1, 2)]
+
+
+def fillPoly(img, pts, color, lineType=None, shift=0, offset=None):
+    a = _to_ndarray(img)
+    out = a.copy()
+    from PIL import Image, ImageDraw
+    if out.dtype != _np.uint8:
+        work = _np.clip(out, 0, 255).astype(_np.uint8)
+    else:
+        work = out
+    if work.ndim == 2:
+        pil = Image.fromarray(work, mode='L')
+    elif work.shape[2] == 3:
+        pil = Image.fromarray(work, mode='RGB')
+    elif work.shape[2] == 4:
+        pil = Image.fromarray(work, mode='RGBA')
+    else:
+        raise error('fillPoly supports 1,3,4 channels')
+    draw = ImageDraw.Draw(pil)
+    if _np.isscalar(color):
+        col = int(color)
+        if pil.mode != 'L':
+            col = (col,) * len(pil.getbands())
+    else:
+        cols = tuple(int(c) for c in _np.asarray(color).ravel())
+        if pil.mode == 'L':
+            col = cols[0]
+        else:
+            need = len(pil.getbands())
+            if len(cols) == 1:
+                col = cols * need
+            elif len(cols) >= need:
+                col = cols[:need]
+            else:
+                # OpenCV BGR/BGRA colour supplied for grayscale
+                col = cols * need
+    for poly in _as_poly_list(pts):
+        xy = _np.rint(poly).astype(int)
+        if offset is not None:
+            xy = xy + _np.array(offset, dtype=int).reshape(1, 2)
+        if len(xy) >= 3:
+            draw.polygon([(int(x), int(y)) for x, y in xy], fill=col)
+    res = _np.asarray(pil)
+    if out.dtype != _np.uint8:
+        res = res.astype(out.dtype)
+    a[...] = res
+    return img
+
+
+def _convex_hull_float(points):
+    pts = sorted(set((float(x), float(y)) for x, y in points))
+    if len(pts) <= 1:
+        return _np.array(pts, dtype=_np.float64)
+    def cross(o, a, b):
+        return (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0])
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return _np.array(lower[:-1] + upper[:-1], dtype=_np.float64)
+
+
+def minAreaRect(points):
+    pts = _to_ndarray(points).reshape(-1, 2).astype(_np.float64)
+    if len(pts) == 0:
+        return ((0.0, 0.0), (0.0, 0.0), 0.0)
+    hull = _convex_hull_float(pts)
+    if len(hull) == 1:
+        return ((float(hull[0,0]), float(hull[0,1])), (0.0, 0.0), 0.0)
+    if len(hull) == 2:
+        dx, dy = hull[1] - hull[0]
+        w = float(_np.hypot(dx, dy)); h = 0.0
+        cx, cy = (hull[0] + hull[1]) / 2.0
+        ang = float(_np.degrees(_np.arctan2(dy, dx)))
+        if ang < -90: ang += 180
+        if ang >= 90: ang -= 180
+        return ((float(cx), float(cy)), (w, h), ang)
+    best = None
+    m = len(hull)
+    for i in range(m):
+        p0 = hull[i]; p1 = hull[(i+1) % m]
+        ex, ey = p1 - p0
+        L = _np.hypot(ex, ey)
+        if L < 1e-12:
+            continue
+        ux, uy = ex / L, ey / L
+        vx, vy = -uy, ux
+        px = hull[:, 0] * ux + hull[:, 1] * uy
+        py = hull[:, 0] * vx + hull[:, 1] * vy
+        w = float(px.max() - px.min())
+        h = float(py.max() - py.min())
+        area = w * h
+        if best is None or area < best[0] - 1e-9:
+            cx_u = (px.max() + px.min()) / 2.0
+            cy_v = (py.max() + py.min()) / 2.0
+            cx = cx_u * ux + cy_v * vx
+            cy = cx_u * uy + cy_v * vy
+            ang = float(_np.degrees(_np.arctan2(uy, ux)))
+            # opencv-style angle in (-90, 90]; width follows the edge direction
+            while ang <= -90.0:
+                ang += 180.0
+            while ang > 90.0:
+                ang -= 180.0
+            best = (area, (float(cx), float(cy)), (w, h), ang)
+    if best is None:
+        return ((float(pts[:,0].mean()), float(pts[:,1].mean())), (0.0, 0.0), 0.0)
+    return (best[1], best[2], best[3])
+
+
+def boxPoints(box, out=None):
+    (cx, cy), (w, h), angle = box
+    a = _math.radians(float(angle))
+    c = _math.cos(a); s = _math.sin(a)
+    # OpenCV's RotatedRect points convention
+    pts = _np.array([[-w/2.0, -h/2.0], [w/2.0, -h/2.0], [w/2.0, h/2.0], [-w/2.0, h/2.0]], dtype=_np.float64)
+    x = pts[:, 0] * c - pts[:, 1] * s + float(cx)
+    y = pts[:, 0] * s + pts[:, 1] * c + float(cy)
+    out_arr = _np.stack([x, y], axis=1).astype(_np.float32)
+    if out is not None:
+        out_arr = out_arr.reshape(out.shape) if hasattr(out, 'shape') else out_arr
+    return out_arr
+
+
+def invert(src, dst=None):
+    a = _to_ndarray(src).astype(_np.float64)
+    if a.ndim == 2 and a.shape[0] == a.shape[1]:
+        det = float(_np.linalg.det(a))
+        if abs(det) < 1e-15:
+            return (0.0, _np.zeros_like(a))
+        inv = _np.linalg.inv(a)
+        if a.shape[0] == 2 and a.shape[1] == 2:
+            return (1.0, inv)
+        return (float(_np.linalg.norm(a) * _np.linalg.norm(inv) + 1e-15), inv)
+    if a.ndim == 2 and a.shape[0] == 3 and a.shape[1] == 3:
+        det = float(_np.linalg.det(a))
+        if abs(det) < 1e-15:
+            return (0.0, _np.zeros_like(a))
+        inv = _np.linalg.inv(a)
+        return (float(_np.linalg.norm(a) * _np.linalg.norm(inv) + 1e-15), inv)
+    raise error('invert only supports square matrices')
+
+
+def polylines(img, pts, isClosed, color, thickness=1, lineType=8, shift=0):
+    a = _to_ndarray(img)
+    from PIL import Image, ImageDraw
+    work = a if a.dtype == _np.uint8 else _np.clip(a, 0, 255).astype(_np.uint8)
+    if work.ndim == 2:
+        pil = Image.fromarray(work, mode='L')
+    elif work.shape[2] == 3:
+        pil = Image.fromarray(work, mode='RGB')
+    elif work.shape[2] == 4:
+        pil = Image.fromarray(work, mode='RGBA')
+    else:
+        raise error('polylines supports 1,3,4 channels')
+    draw = ImageDraw.Draw(pil)
+    if _np.isscalar(color):
+        col = int(color)
+        if pil.mode != 'L': col = (col,) * len(pil.getbands())
+    else:
+        cols = tuple(int(c) for c in _np.asarray(color).ravel())
+        col = cols[0] if pil.mode == 'L' else (cols + (cols[-1],) * 4)[:len(pil.getbands())]
+    for poly in _as_poly_list(pts):
+        xy = _np.rint(poly).astype(int)
+        seq = [(int(x), int(y)) for x, y in xy]
+        if isClosed and len(seq) > 2:
+            seq = seq + [seq[0]]
+        if len(seq) >= 2:
+            draw.line(seq, fill=col, width=max(1, int(thickness)))
+    a[...] = _np.asarray(pil).astype(a.dtype)
+    return img
+
+
+def putText(img, text, org, fontFace=FONT_HERSHEY_SIMPLEX, fontScale=1.0, color=(255, 255, 255), thickness=1, lineType=8, bottomLeftOrigin=False):
+    a = _to_ndarray(img)
+    from PIL import Image, ImageDraw, ImageFont
+    work = a if a.dtype == _np.uint8 else _np.clip(a, 0, 255).astype(_np.uint8)
+    if work.ndim == 2:
+        pil = Image.fromarray(work, mode='L')
+    elif work.shape[2] == 3:
+        pil = Image.fromarray(work, mode='RGB')
+    elif work.shape[2] == 4:
+        pil = Image.fromarray(work, mode='RGBA')
+    else:
+        raise error('putText supports 1,3,4 channels')
+    draw = ImageDraw.Draw(pil)
+    if _np.isscalar(color):
+        col = int(color)
+        if pil.mode != 'L': col = (col,) * len(pil.getbands())
+    else:
+        cols = tuple(int(c) for c in _np.asarray(color).ravel())
+        col = cols[0] if pil.mode == 'L' else (cols + (cols[-1],) * 4)[:len(pil.getbands())]
+    try:
+        font = ImageFont.truetype('DejaVuSans.ttf', max(10, int(24 * float(fontScale))))
+    except Exception:
+        font = ImageFont.load_default()
+    x, y = int(org[0]), int(org[1])
+    if bottomLeftOrigin:
+        y = pil.height - y
+    draw.text((x, y), str(text), fill=col, font=font)
+    a[...] = _np.asarray(pil).astype(a.dtype)
+    return img
+
+
+def imwrite(filename, img, params=None):
+    from PIL import Image
+    a = _to_ndarray(img)
+    if a.dtype != _np.uint8:
+        a = _np.clip(a, 0, 255).astype(_np.uint8)
+    if a.ndim == 3 and a.shape[2] == 3:
+        Image.fromarray(a, mode='RGB').save(filename)
+    elif a.ndim == 2:
+        Image.fromarray(a, mode='L').save(filename)
+    elif a.ndim == 3 and a.shape[2] == 4:
+        Image.fromarray(a, mode='RGBA').save(filename)
+    else:
+        raise error('imwrite supports 1,3,4 channels')
+    return True
+
+
 __all__ = [name for name in globals() if not name.startswith("_")]
