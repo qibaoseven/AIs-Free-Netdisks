@@ -97,11 +97,11 @@ jobs:
             echo FAIL > ci-out/status.txt
             if [ -f ci-out/tail.txt ]; then
               python3 - <<'PY2'
-import pathlib
-lines = pathlib.Path('ci-out/tail.txt').read_text(errors='replace').splitlines()
-msg = ' | '.join(l.strip() for l in lines[-12:] if l.strip())
-print('::error title=PyTorch build failed tail::' + msg[:1500])
-PY2
+              import pathlib
+              lines = pathlib.Path('ci-out/tail.txt').read_text(errors='replace').splitlines()
+              msg = ' | '.join(l.strip() for l in lines[-12:] if l.strip())
+              print('::error title=PyTorch build failed tail::' + msg[:1500])
+              PY2
             fi
           fi
           ls -lh ci-out/* > ci-out/listing.txt || true
