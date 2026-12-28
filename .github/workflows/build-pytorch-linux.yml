@@ -1,0 +1,110 @@
+name: Build PyTorch 2.8.0 iOS arm64 (Linux cross, Metal)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/trigger-pytorch-linux.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pytorch-ios-linux-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install host build dependencies
+        shell: bash
+        run: |
+          set -o pipefail
+          { sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential ninja-build cmake unzip xz-utils patchelf file curl ca-certificates git python3 python3-pip
+            python3 -m pip install --break-system-packages -q pyyaml typing_extensions setuptools || python3 -m pip install -q pyyaml typing_extensions setuptools || true
+            python3 -c 'import yaml, setuptools; print("pyyaml", yaml.__version__, "setuptools", setuptools.__version__)'
+            cmake --version | head -1; python3 --version
+          } 2>&1 | tee host-deps.log
+
+      - name: Restore PyTorch Linux source cache
+        uses: actions/cache/restore@v4
+        with:
+          path: work/pytorch-linux
+          key: pytorch-ios-linux-v2.8.0-v1-${{ github.run_id }}
+          restore-keys: |
+            pytorch-ios-linux-v2.8.0-v1-
+
+      - name: Build PyTorch for iOS arm64 with Metal (clang24 Linux cross)
+        id: build
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          bash ci/build-pytorch-ios-linux.sh 2>&1 | tee pytorch-build.log
+
+      - name: Prepare result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-out
+          if [ -f pytorch-build.log ]; then
+            gzip -9 -c pytorch-build.log > ci-out/build.log.gz || true
+            tail -300 pytorch-build.log > ci-out/tail.txt || true
+          fi
+          if [ -f host-deps.log ]; then cp host-deps.log ci-out/host-deps.log || true; fi
+          if [ "${{ steps.build.outcome }}" = "success" ] && [ -d build-out/pytorch-dist ]; then
+            cp build-out/pytorch-verify.txt ci-out/ 2>/dev/null || true
+            tar -C build-out -czf ci-out/pytorch-ios-arm64-metal.tar.gz pytorch-dist
+            python3 - <<'PY'
+            import os
+            src='ci-out/pytorch-ios-arm64-metal.tar.gz'
+            size=os.path.getsize(src)
+            chunk=85*1024*1024
+            with open(src,'rb') as f:
+                i=0
+                while True:
+                    b=f.read(chunk)
+                    if not b: break
+                    open(f'{src}.part-{i:02d}','wb').write(b)
+                    i+=1
+            os.remove(src)
+            print('split into', i, 'parts, total', size)
+            PY
+            echo PASS > ci-out/status.txt
+          else
+            echo FAIL > ci-out/status.txt
+            if [ -f ci-out/tail.txt ]; then
+              python3 - <<'PY2'
+              import pathlib
+              lines = pathlib.Path('ci-out/tail.txt').read_text(errors='replace').splitlines()
+              msg = ' | '.join(l.strip() for l in lines[-12:] if l.strip())
+              print('::error title=PyTorch Linux build failed tail::' + msg[:1500])
+              PY2
+            fi
+          fi
+          ls -lh ci-out/* > ci-out/listing.txt || true
+          bash ci/push-result.sh ci-output-pytorch ci-out
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Save PyTorch Linux source cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: work/pytorch-linux
+          key: pytorch-ios-linux-v2.8.0-v1-${{ github.run_id }}
+
+      - name: Fail job if build failed
+        if: steps.build.outcome != 'success'
+        shell: bash
+        run: exit 1
