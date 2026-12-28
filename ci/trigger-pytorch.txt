@@ -20,3 +20,5 @@
 [pytorch robust push + failure annotation 2026-12-28T12:49:47Z]
 
 [pytorch fix workflow yaml indentation 2026-12-28T12:50:11Z]
+
+[pytorch switch to macos-15-intel 4vcpu/14GB 2026-12-28T13:06:04Z]
