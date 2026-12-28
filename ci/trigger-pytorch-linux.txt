@@ -1,2 +1,2 @@
 
-[pytorch use publish-result script (fix heredoc), trigger run 2026-12-28T13:28:00Z]
+[pytorch linux pass CMAKE_INSTALL_NAME_TOOL stub 2026-12-28T13:30:56Z]

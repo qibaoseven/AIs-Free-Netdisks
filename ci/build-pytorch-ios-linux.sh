@@ -70,6 +70,8 @@ if [ ! -f CMakeCache.txt ]; then
     -DCMAKE_OBJCXX_COMPILER="$IOROOT/toolchain/ios-clang++24" \
     -DCMAKE_AR="$IOROOT/toolchain/ios-ar" \
     -DCMAKE_RANLIB="$IOROOT/toolchain/ios-ranlib" \
+    -DCMAKE_INSTALL_NAME_TOOL=/bin/true \
+    -DCMAKE_STRIP=/bin/true \
     -DCMAKE_C_COMPILER_WORKS=TRUE \
     -DCMAKE_CXX_COMPILER_WORKS=TRUE \
     -DCMAKE_OBJC_COMPILER_WORKS=TRUE \
