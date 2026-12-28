@@ -1,0 +1,10 @@
+#!/bin/sh
+# DSH Desktop setup for iSH (Ubuntu base): Xvfb + IceWM + x11vnc + xterm.
+set -e
+if ! command -v Xvfb >/dev/null 2>&1; then
+  echo "[dsh] installing Xvfb + IceWM + x11vnc via apt ..."
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update
+  apt-get install -y --no-install-recommends xvfb x11vnc icewm xterm dbus-x11 fonts-dejavu-core
+fi
+echo "[dsh] Desktop packages installed. Run: dsh-desktop-start"

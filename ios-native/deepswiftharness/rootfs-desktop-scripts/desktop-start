@@ -1,0 +1,42 @@
+#!/bin/sh
+# Start (or reuse) Xvfb + window manager + x11vnc on 127.0.0.1:5900.
+export DISPLAY=:1
+mkdir -p /tmp/.X11-unix /var/log 2>/dev/null || true
+chmod 1777 /tmp/.X11-unix 2>/dev/null || true
+isrunning() {
+  for p in /proc/[0-9]*; do
+    [ -r "$p/cmdline" ] || continue
+    c=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
+    case "$c" in *"$1"*) return 0 ;; esac
+  done
+  return 1
+}
+if ! isrunning "Xvfb :1"; then
+  echo "[dsh] starting Xvfb :1 (1280x800x24) ..."
+  Xvfb :1 -screen 0 1280x800x24 -nolisten tcp -extension MIT-SHM -noreset >/var/log/xvfb.log 2>&1 &
+  i=0; while [ "$i" -lt 30 ]; do isrunning "Xvfb :1" && break; i=$((i+1)); sleep 0.2 2>/dev/null || sleep 1; done
+  sleep 1
+fi
+if ! isrunning "icewm" && ! isrunning "xfce4-session"; then
+  echo "[dsh] starting window manager ..."
+  if command -v icewm >/dev/null 2>&1; then
+    if command -v dbus-run-session >/dev/null 2>&1; then
+      dbus-run-session -- icewm >/var/log/wm.log 2>&1 &
+    else
+      icewm >/var/log/wm.log 2>&1 &
+    fi
+  elif command -v xfce4-session >/dev/null 2>&1; then
+    if command -v dbus-run-session >/dev/null 2>&1; then
+      dbus-run-session -- xfce4-session >/var/log/wm.log 2>&1 &
+    else
+      xfce4-session >/var/log/wm.log 2>&1 &
+    fi
+  fi
+  sleep 1
+fi
+if ! isrunning "x11vnc"; then
+  echo "[dsh] starting x11vnc on 127.0.0.1:5900 ..."
+  x11vnc -display :1 -forever -shared -nopw -listen 127.0.0.1 -rfbport 5900 -norc -noxdamage -logfile /var/log/x11vnc.log >/dev/null 2>&1 &
+  sleep 1
+fi
+echo "[dsh] desktop ready: VNC 127.0.0.1:5900 (display :1)"

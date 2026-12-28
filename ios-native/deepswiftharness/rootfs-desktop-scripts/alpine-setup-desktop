@@ -1,0 +1,11 @@
+#!/bin/sh
+# DSH Desktop setup for iSH (Alpine): Xvfb + IceWM + x11vnc + xterm.
+# A lightweight window manager is used instead of XFCE so the desktop stays
+# responsive under iSH's ARM64 emulation.
+set -e
+if ! command -v Xvfb >/dev/null 2>&1; then
+  echo "[dsh] installing Xvfb + IceWM + x11vnc via apk ..."
+  apk update
+  apk add --no-cache xvfb x11vnc icewm xterm dbus dbus-x11 ttf-dejavu font-noto-cjk
+fi
+echo "[dsh] Desktop packages installed. Run: dsh-desktop-start"
