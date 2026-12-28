@@ -16,3 +16,5 @@
 [pytorch checkout Eigen 3.4.0 + python3.15 version patch 2026-12-27T09:39:44Z]
 
 [pytorch retry after runner capacity failure 2026-12-27T09:59:41Z]
+
+[pytorch robust push + failure annotation 2026-12-28T12:49:47Z]
