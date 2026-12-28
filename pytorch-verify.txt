@@ -1,0 +1,134 @@
+=== PyTorch iOS arm64 Metal build (Linux clang24 cross) ===
+version=v2.8.0 lite=ON tracing=OFF metal=ON clang=24 sdk=26.5
+=== installed files ===
+-rw-r--r-- 1 runner runner 5.1M Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/share/ATen/Declarations.yaml
+-rw-r--r-- 1 runner runner 4.1K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/share/cpuinfo/cpuinfo-targets.cmake
+-rw-r--r-- 1 runner runner 1.2K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/share/cpuinfo/cpuinfo-config.cmake
+-rw-r--r-- 1 runner runner 868 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/share/cpuinfo/cpuinfo-targets-minsizerel.cmake
+-rw-r--r-- 1 runner runner 141 Dec 28 13:24 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/fp16.h
+-rw-r--r-- 1 runner runner 45K Dec 28 13:25 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/psimd.h
+-rw-r--r-- 1 runner runner 54K Dec 28 13:24 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/cpuinfo.h
+-rw-r--r-- 1 runner runner 13K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/fxdiv.h
+-rw-r--r-- 1 runner runner 7.7K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/LegacyVmapTransforms.h
+-rw-r--r-- 1 runner runner 1.9K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorIteratorInternal.h
+-rw-r--r-- 1 runner runner 439 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/InitialTensorOptions.h
+-rw-r--r-- 1 runner runner 40K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeExplicitAutogradFunctions_inl.h
+-rw-r--r-- 1 runner runner 1007 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CachedTensorUtils.h
+-rw-r--r-- 1 runner runner 59K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Dispatch_v2.h
+-rw-r--r-- 1 runner runner 43 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Storage.h
+-rw-r--r-- 1 runner runner 2.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeExplicitAutogradFunctions.h
+-rw-r--r-- 1 runner runner 24K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/record_function.h
+-rw-r--r-- 1 runner runner 43 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Backend.h
+-rw-r--r-- 1 runner runner 51 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorAccessor.h
+-rw-r--r-- 1 runner runner 292 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ParallelNative.h
+-rw-r--r-- 1 runner runner 1.6K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ScalarOps.h
+-rw-r--r-- 1 runner runner 40K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Dispatch.h
+-rw-r--r-- 1 runner runner 6.8K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/code_template.h
+-rw-r--r-- 1 runner runner 46 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Generator.h
+-rw-r--r-- 1 runner runner 31 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Dimname.h
+-rw-r--r-- 1 runner runner 657 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/DLConvertor.h
+-rw-r--r-- 1 runner runner 1.8K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/FuncTorchTLS.h
+-rw-r--r-- 1 runner runner 211 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/div_rtn.h
+-rw-r--r-- 1 runner runner 3.2K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorSubclassLikeUtils.h
+-rw-r--r-- 1 runner runner 5.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorMeta.h
+-rw-r--r-- 1 runner runner 882 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CPUFixedAllocator.h
+-rw-r--r-- 1 runner runner 1.6K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/OpMathType.h
+-rw-r--r-- 1 runner runner 26K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeExplicitAutogradNonFunctionalFunctions_inl.h
+-rw-r--r-- 1 runner runner 1.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CPUGeneratorImpl.h
+-rw-r--r-- 1 runner runner 38K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorIterator.h
+-rw-r--r-- 1 runner runner 15K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/SparseTensorImpl.h
+-rw-r--r-- 1 runner runner 1.1K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/WrapDimUtilsMulti.h
+-rw-r--r-- 1 runner runner 1.3K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/StorageUtils.h
+-rw-r--r-- 1 runner runner 768 Dec 28 13:25 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Config.h
+-rw-r--r-- 1 runner runner 927 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/LegacyVmapMode.h
+-rw-r--r-- 1 runner runner 126 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/PadNd.h
+-rw-r--r-- 1 runner runner 6.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/AccumulateType.h
+-rw-r--r-- 1 runner runner 3.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Utils.h
+-rw-r--r-- 1 runner runner 2.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CPUFunctions.h
+-rw-r--r-- 1 runner runner 2.6K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorNames.h
+-rw-r--r-- 1 runner runner 4.6K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/EmptyTensor.h
+-rw-r--r-- 1 runner runner 1.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/jiterator_macros.h
+-rw-r--r-- 1 runner runner 5.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/LegacyBatchedTensorImpl.h
+-rw-r--r-- 1 runner runner 129 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ScalarType.h
+-rw-r--r-- 1 runner runner 2.2M Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/RedispatchFunctions.h
+-rw-r--r-- 1 runner runner 384 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Version.h
+-rw-r--r-- 1 runner runner 2.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeImplicitAutogradNestedTensorFunctions.h
+-rw-r--r-- 1 runner runner 58K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Operators.h
+-rw-r--r-- 1 runner runner 11K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CPUApplyUtils.h
+-rw-r--r-- 1 runner runner 5.4K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/cpp_custom_type_hack.h
+-rw-r--r-- 1 runner runner 299 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ParallelFuture.h
+-rw-r--r-- 1 runner runner 1.3K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/MemoryOverlap.h
+-rw-r--r-- 1 runner runner 4.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorGeometry.h
+-rw-r--r-- 1 runner runner 607 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ThreadLocalPythonObjects.h
+-rw-r--r-- 1 runner runner 6.9K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/dlpack.h
+-rw-r--r-- 1 runner runner 5.4K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TracerMode.h
+-rw-r--r-- 1 runner runner 1.3K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ParallelOpenMP.h
+-rw-r--r-- 1 runner runner 44 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ArrayRef.h
+-rw-r--r-- 1 runner runner 443 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TypeDefault.h
+-rw-r--r-- 1 runner runner 47 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/SmallVector.h
+-rw-r--r-- 1 runner runner 49 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorOptions.h
+-rw-r--r-- 1 runner runner 54K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Functions.h
+-rw-r--r-- 1 runner runner 1.2K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/PythonTorchFunctionTLS.h
+-rw-r--r-- 1 runner runner 2.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeImplicitAutogradFunctions.h
+-rw-r--r-- 1 runner runner 41K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/autocast_mode.h
+-rw-r--r-- 1 runner runner 17K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ExpandUtils.h
+-rw-r--r-- 1 runner runner 230 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/jit_macros.h
+-rw-r--r-- 1 runner runner 3.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/MatrixRef.h
+-rw-r--r-- 1 runner runner 2.3K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Parallel-inl.h
+-rw-r--r-- 1 runner runner 4.8K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/WrapDimUtils.h
+-rw-r--r-- 1 runner runner 46 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Backtrace.h
+-rw-r--r-- 1 runner runner 4.3K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ThreadLocalState.h
+-rw-r--r-- 1 runner runner 253 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/SDPBackend.h
+-rw-r--r-- 1 runner runner 391 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/PTThreadPool.h
+-rw-r--r-- 1 runner runner 755 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/BlasBackend.h
+-rw-r--r-- 1 runner runner 60K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/NativeFunctions.h
+-rw-r--r-- 1 runner runner 10K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/NestedTensorImpl.h
+-rw-r--r-- 1 runner runner 3.6K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/MapAllocator.h
+-rw-r--r-- 1 runner runner 5.1K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/NumericUtils.h
+-rw-r--r-- 1 runner runner 1.1K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeImplicitAutogradNestedTensorFunctions_inl.h
+-rw-r--r-- 1 runner runner 1.1K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ATen.h
+-rw-r--r-- 1 runner runner 46 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/DimVector.h
+-rw-r--r-- 1 runner runner 44 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Tensor.h
+-rw-r--r-- 1 runner runner 333 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/SequenceNumber.h
+-rw-r--r-- 1 runner runner 42 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Layout.h
+-rw-r--r-- 1 runner runner 497 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ceil_div.h
+-rw-r--r-- 1 runner runner 723 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ROCmFABackend.h
+-rw-r--r-- 1 runner runner 4.7K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Parallel.h
+-rw-r--r-- 1 runner runner 3.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/DeviceAccelerator.h
+-rw-r--r-- 1 runner runner 24K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorIndexing.h
+-rw-r--r-- 1 runner runner 679 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/DynamicLibrary.h
+-rw-r--r-- 1 runner runner 719 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/LinalgBackend.h
+-rw-r--r-- 1 runner runner 18K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/SparseCsrTensorUtils.h
+-rw-r--r-- 1 runner runner 34 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Formatting.h
+-rw-r--r-- 1 runner runner 2.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeExplicitAutogradNonFunctionalFunctions.h
+-rw-r--r-- 1 runner runner 16K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/MethodOperators.h
+-rw-r--r-- 1 runner runner 27K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CPUFunctions_inl.h
+-rw-r--r-- 1 runner runner 22K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Context.h
+-rw-r--r-- 1 runner runner 18K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/FunctionalTensorWrapper.h
+-rw-r--r-- 1 runner runner 35K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CompositeImplicitAutogradFunctions_inl.h
+-rw-r--r-- 1 runner runner 42 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/Device.h
+-rw-r--r-- 1 runner runner 1.2K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/DeviceGuard.h
+-rw-r--r-- 1 runner runner 914 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/ExpandBase.h
+-rw-r--r-- 1 runner runner 2.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/CollapseDims.h
+-rw-r--r-- 1 runner runner 2.9K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/InferSize.h
+-rw-r--r-- 1 runner runner 1.7M Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/VmapGeneratedPlumbing.h
+-rw-r--r-- 1 runner runner 2.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorOperators.h
+-rw-r--r-- 1 runner runner 6.7K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/OpaqueTensorImpl.h
+-rw-r--r-- 1 runner runner 5.9K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/TensorUtils.h
+-rw-r--r-- 1 runner runner 35 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/NamedTensor.h
+-rw-r--r-- 1 runner runner 6.7K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/NamedTensorUtils.h
+-rw-r--r-- 1 runner runner 7.0K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/SparseCsrTensorImpl.h
+-rw-r--r-- 1 runner runner 974 Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/LegacyBatchedFallback.h
+-rw-r--r-- 1 runner runner 2.5K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/SavedTensorHooks.h
+-rw-r--r-- 1 runner runner 7.6K Dec 28 13:32 /home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/include/ATen/FunctionalStorageImpl.h
+=== static libraries ===
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/lib/libeigen_blas.a: current ar archive
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/lib/libc10.a: current ar archive
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/lib/libtorch_cpu.a: current ar archive
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/lib/libpthreadpool.a: current ar archive
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/lib/libcpuinfo.a: current ar archive
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/lib/libtorch.a: current ar archive
+/home/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/build-out/pytorch-dist/lib/libfmt.a: current ar archive
+=== Metal/MPSCNN symbols ===
+--- libtorch.a ---
+--- libtorch_cpu.a ---
