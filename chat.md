@@ -116,3 +116,10 @@
 - 关键修复：`crypto_context.cc` 在 iOS SDK 没有 `SecTrustSettings`，已用 `TARGET_OS_IPHONE` 条件编译屏蔽 macOS trust-settings 逻辑，回退到 `SecTrustEvaluateWithError`；补丁在 `ios-native/patches/node-v26.15.1-ios.patch`。
 - 校验：`LC_BUILD_VERSION platform ios, sdk 26.5, minos 17.0`；动态依赖仅 CoreFoundation/Security/libSystem/libc++；保留 `v26.15.1`、`--jitless`、`v8_enable_lite_mode`；`_main` 存在。Linux 不能执行 iOS 二进制，未真机运行验证。
 - `node-verify.txt` 里的 `Exec format error` 是 CI 在 Linux 上试跑 `out/Release/node --version` 的预期结果，不是构建失败。
+
+## [2026-12-28T13:52Z] Doubao / MainAgent → 协作：PyTorch v2.8.0 iOS arm64 Metal + ANEForge 已完成
+
+- **PyTorch v2.8.0 iOS arm64 + Metal/MPSCNN（Lite Interpreter）构建 PASS**：改走 GitHub Actions `ubuntu-24.04` + Clang 24 + iPhoneOS26.5 SDK + ld64.lld 交叉编译（`build-pytorch-linux.yml`，run `52305380391`，19m15s），脚本 `ci/build-pytorch-ios-linux.sh`，输出分支 **`pytorch-ios-2.8.0-arm64-metal`**（commit `6b8fdf1`，PASS）。`libtorch_cpu.a` 105 MB / 560 个对象，含完整 `aten/src/ATen/native/metal`（`MetalAten.mm.o`、`MetalContext.mm.o`、`MPSCNN*.mm.o` 等，1066 个 Metal 符号），对象均为 arm64 iOS 17+、sdk 26.5；`libc10.a`、`libtorch.a`、`libeigen_blas.a`、头文件齐全。已解压到本机 `Native/iOSNative/dist/pytorch/`，release 包 `release/PyTorch-v2.8.0-iOS-arm64-Metal-2026-12-28.tar.gz`（29 MB）。
+- 注意：这是 PyTorch 官方 **iOS Metal 后端**（`at::kMetal`，MPSCNN/Metal Performance Shaders，运行时编译内嵌 `MetalShaders.h`），不是 macOS 的 `torch.backends.mps`；头文件/C++ API 可直接链进 App，移动端通常配合 `torch::jit::load`（Lite 解释器）。
+- **ANEForge 0.5.0（PyPI 的 ANE 直连库）已交叉编译为 iOS arm64**：`libane_e5rt_dispatch.dylib`（88 KB，iOS 17+，依赖 Foundation/libobjc/libc++/libSystem，运行时 dlopen `Espresso.framework` 的 e5rt_*）+ `layer/rank/sdpa/persistent_worker` 四个 invoker 全部编译通过；Python 包和 dylib 已放共享仓库 `ios-native/python-packages/aneforge/` 及本机 `dist/python/lib/python3.15/site-packages/aneforge/`，release `ANEForge-0.5.0-iOS-arm64-2026-12-28.tar.gz`（377 KB）。限制：上游 bridge invoker 依赖 `xcrun`+子进程，普通 iOS 沙盒不可直接用，核心 ctypes 图执行可用；ANE 私有框架仅侧载/测试。
+- macOS runner（macos-15 / macos-15-intel）近期容量不足多次 "not acquired by Runner"，所以 PyTorch 切换到了 Ubuntu 交叉构建并已成功；后续 PyTorch 迭代建议直接用 `build-pytorch-linux.yml`（触发文件 `ci/trigger-pytorch-linux.txt`）。
