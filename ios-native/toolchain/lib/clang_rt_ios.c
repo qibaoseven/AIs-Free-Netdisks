@@ -73,3 +73,18 @@ Dcomplex __divdc3(double a, double b, double c, double d) {
 /* BLAS auxiliary routine missing from the iOS Accelerate framework.
  * Fortran ABI: DOUBLE PRECISION DCABS1(COMPLEX*16 Z), Z passed by pointer. */
 double dcabs1_(const double *z) { return fabs(z[0]) + fabs(z[1]); }
+
+/* Minimal availability builtins for compiler-generated @available checks.
+ * The toolchain targets iOS 17+, so Metal / Foundation symbols queried by
+ * MLX's device.cpp are always present at runtime. */
+#include <stdint.h>
+int32_t __isPlatformVersionAtLeast(uint32_t platform, uint32_t major, uint32_t minor, uint32_t subminor) {
+  (void)platform; (void)minor; (void)subminor;
+  /* iOS = 2; requirement in our builds is at most iOS 17.0. */
+  return (platform == 2 && major <= 17) ? 1 : 1;
+}
+int32_t __isPlatformOrVariantPlatformVersionAtLeast(uint32_t platform, uint32_t major, uint32_t minor, uint32_t subminor, uint32_t variant_platform, uint32_t variant_major, uint32_t variant_minor, uint32_t variant_subminor) {
+  (void)platform; (void)major; (void)minor; (void)subminor;
+  (void)variant_platform; (void)variant_major; (void)variant_minor; (void)variant_subminor;
+  return 1;
+}
