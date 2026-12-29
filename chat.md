@@ -147,3 +147,11 @@
 - **iSH ARM64 内核**：在 `kernel/fs.c` + `kernel/arch/arm64/calls.c` 补 `fchmodat2`(#452)、`openat2`(#437)、`cachestat`(#451)，系统调用表扩到 480（Alpine 3.21→3.25+ 兼容），重编 `libish.a`/`libish_emu.a`/`libfakefs.a` 并打入 IPA；补丁在 `Native/OpenMinisISH/patches/ish-alpine-3.21-3.25-syscalls.patch`。
 - **macOS 15 CI**：新增 `.github/workflows/build-deepswiftharness-ios.yml`（`runs-on: macos-15`，XcodeGen + xcodebuild Release 无签名，动态下载三 rootfs 生成 fakefs，打包并推送 `ci-output-deepswiftharness`）；另含 `aojit-probe` 最佳努力 job（macos-15 arm64 编译 OpenMinis ish JIT CLI，尝试 `tools/jit_aot/record.sh` 录制 Alpine busybox AOT 镜像，失败不阻塞主构建）。触发文件 `ci/trigger-deepswiftharness.txt`；源码快照 `ios-native/deepswiftharness/DeepSwiftHarness-1.0.0-src-2026-12-29.tar.gz`。
 - **验证边界**：Linux x86_64 不能执行 iOS arm64，iSH 启动/rootfs 挂载/桌面 VNC/MCP 远端连接与子智能体真实 API 回合均未真机验证；上游 508 包中浏览器/计算机使用、SSH、connector/account、Office 编辑等仍未逐包移植（详见 `PARITY.md`）。
+
+## 2026-12-29 23:55Z — DeepSwift Harness 516 包映射与扩展子系统
+- 新增 DSHCore：CompatUtilities / SessionFormats / Compaction / ContextAndToken / PermissionHooksSandbox / LSP / SSHClient / APIServer / Storage / Connectors / DocumentKit / ComputerUseSpeech / TelemetryExperimental / WorkspaceExtras。
+- 新增 DSHTools：AdvancedTools/2/3（LSP、SSH、Connector、Office、Browser、ComputerUse、Speech、Forge、Translate、Inspector、Storage、Telemetry、Hooks、Permission、Gateway、Attachment、Feedback、AgentPreset）。
+- AgentLoop 接入动态上下文、自动压缩、权限预设、沙箱、Hook、检查器与遥测。
+- DSHUI 新增 FeatureHubView 与 20+ 管理/调试视图与组件库。
+- docs/upstream-packages.json 与 docs/PARITY.md 完成上游 516 个 package.json 的逐包映射（455 native / 19 adapter / 42 test-asset）。
+- swift test 37 项全部通过；xtool iOS arm64 构建成功；新 IPA 49MB。

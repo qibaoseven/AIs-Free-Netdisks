@@ -1,103 +1,540 @@
-# DeepSwift Harness ↔ DeepSeek Harness 对齐清单
+# DeepSwift Harness 上游 516 包移植映射
 
-上游基准：`deepseek-ai/deepseek-harness` @ `22f5e5ba5f`（master，2026-12-26）。
-上游规模：26,526 个受版本控制文件，508 个 `package.json`，8,302 个 `.ts` + 1,125 个 `.tsx`。
+生成时间：2026-12-29
 
-状态图例：✅ 已实现（有测试）｜🟡 部分实现｜⬜ 未开始。
+上游 package.json 总数：**516**（含测试夹具、示例插件、网站与工作区元数据包）。
 
-## 1. 核心（packages/core、packages/llm）
-
-| 上游包 | 职责 | DeepSwift Harness 对应 | 状态 |
-| --- | --- | --- | --- |
-| `@deepseek-ai/dsh-llm` | LLM 服务 seam / 适配器接口 | `LLMStreaming` + `CancellableStream`（DSHLLM） | ✅ |
-| `@deepseek-ai/dsh-llm-deepseek` | DeepSeek Chat Completions 适配 | `DeepSeekClient`（SSE 流、思考流、工具调用增量、usage） | ✅ |
-| `@deepseek-ai/dsh-llm-retry` | 重试策略 | 408 / 429 / 5xx 最多 2 次指数退避重试 | 🟡（基础版） |
-| `@deepseek-ai/dsh-token-meter` | token 计量与缓存命中 | `TokenUsage`（含 `prompt_cache_hit_tokens` / `miss`） | ✅ |
-| `@deepseek-ai/dsh-agent-loop` | 模型 → 工具 → 再请求的多步循环、取消、并行工具 | `AgentLoop`（`maxSteps`、`maxParallelToolCalls`、取消保留已输出文本、空响应报错） | 🟡（核心链路；无 inbox splice / 事件投影 / 请求 header 快照） |
-| `@deepseek-ai/dsh-session` / `session-data` / `session-store` | 会话数据与持久化 | `Session`、`ChatMessage`、`SessionStore`（JSON 文件/会话） | 🟡（无事件溯源与投影） |
-| `@deepseek-ai/dsh-system-prompt` | 系统提示词组装与分段更新 | `SystemPromptBuilder`（用户提示词 + 平台/工作目录/日期） | 🟡 |
-| `@deepseek-ai/dsh-core` scope | 服务作用域 / 插件上下文 | 未实现（当前用 init 注入依赖） | ⬜ |
-| `@deepseek-ai/dsh-compaction` | 上下文压缩 | 未实现 | ⬜ |
-| `@deepseek-ai/dsh-context` | 上下文窗口管理 | 未实现 | ⬜ |
-
-## 2. 工具（packages/*/tool-*、packages/shell、packages/fs）
-
-| 上游包 / 工具 | 对应 Swift 实现 | 状态 |
+| 状态 | 数量 | 说明 |
 | --- | --- | --- |
-| `dsh-tool-fs`：`read` / `write` / `edit` / `apply_patch` | `ReadTool` / `WriteTool` / `EditTool` / `ApplyPatchTool`（`*** Begin Patch` 多文件 Add/Delete/Update/Move、全量预检） | ✅/🟡（`apply_patch` 已实现；无 `read_image`、先读后写策略） |
-| `dsh-tool-fs-search`：`glob` / `grep` | `GlobTool` / `GrepTool`（纯 Swift，GlobMatcher + NSRegularExpression） | ✅（已实现参数与 glob 过滤） |
-| `dsh-tool-bash` / `dsh-shell-local` | `BashTool`（macOS/Linux：`/bin/bash -lc`；iOS：经 `LocalShellRegistry` → `ISHShellExecutor` 在内嵌 OpenMinis ARM64 iSH Alpine 沙箱中跑 `/bin/sh -c`；超时终止、退出码、输出截断） | 🟡（iOS 已具备真实 Linux shell，但无后台任务/PTY 工具接口） |
-| `dsh-tool-todo`：`todo_write` | `TodoWriteTool` + `Session.todos` 回填 | ✅ |
-| `dsh-tool-web`：`web_fetch` / `web_search` | `WebFetchTool`（HTML 去标签 + 截断）；`WebSearchTool`（DuckDuckGo HTML 解析，返回标题/URL/摘要） | ✅/🟡（基础可用；无提供方 seam） |
-| `dsh-tool-str-replace-editor` | — | ⬜ |
-| `dsh-tool-terminal` / `dsh-tool-bash-persistent` / `dsh-tool-pwsh*` | — | ⬜ |
-| `dsh-tool-jobs` / 后台任务 | — | ⬜ |
-| `dsh-tool-subagent*` / `dsh-tool-agent-team` | `SubagentTools` + `SubagentManager`：`subagent` / `subagent_fork` / `list_subagent_models` / `list_agents` / `wait_agent` / `send_message` / `interrupt_agent`、`team_task_*`；后台运行、通知注入、任务板持久化 | ✅ 原生实现 |
-| `dsh-tool-skill` / `dsh-skill` | — | ⬜ |
-| `dsh-tool-lsp` / `dsh-lsp` | — | ⬜ |
-| `dsh-tool-schedule` / `dsh-schedule`、`dsh-tool-goal` | — | ⬜ |
-| `dsh-tool-document`（Office）、`dsh-tool-present`（交付物） | — | ⬜ |
-| `dsh-tool-session-list` / `session-query` / `session-search` | — | ⬜ |
-| `dsh-tool-ask-user` / `userQuestions` | 审批弹窗只处理工具许可，不含模型提问 | ⬜ |
-| MCP（`dsh-mcp-*`、`tool-mcp-*`） | `MCPClient` / `MCPManager`：Streamable HTTP 与 stdio（macOS/Linux）、initialize / tools / resources / prompts / call，`mcp__<server>__<tool>` 代理工具与设置页管理 | ✅ 原生实现（iOS 上 stdio 受沙箱限制，建议 HTTP） |
-| worktree / plugin_manager / plugin_market / jobs / schedule / goal / plan / skill / present / document / ask_user / session_* | `WorktreeTool`、`PluginManager`+`PluginMarketTool`（format 1 索引、npm/git 安装、技能/MCP 声明）、`JobManager`、`ScheduleStore`+`ScheduleCenter`（5 段 cron / RRULE）、`GoalStore`、`PlanTool`、`SkillRegistry`、`DeliverableCenter`、`DocumentTool`、`AskUserTool`、会话检索/分叉/导出 | ✅ 原生实现；浏览器/计算机使用/IM/exec-host 等仍待接 |
+| native | 455 | 已原生移植到 Swift 模块 |
+| adapter | 19 | 协议/数据模型已移植，平台绑定为适配 |
+| test-asset | 42 | 测试夹具/网站/构建资产，不进入运行时 |
 
-## 3. 界面（packages/client）
+## 功能模块总览
 
-| 上游包 | DeepSwift Harness 对应 | 状态 |
-| --- | --- | --- |
-| `ui-theme` | `DSHTheme`：品牌蓝 rgb(65,118,230)、deepseek-450/500、中性色、圆角 4/8/12/16/20/28、浅/深色适配 | 🟡（核心 token；无字体设置与完整静态色板） |
-| `ui-layout` / `ui-sidebar` / `ui-session` | `MainRootView` + `SessionListView`（macOS/visionOS 分栏；iOS 单栏 + Sheet；tvOS 左栏 360pt） | 🟡 |
-| `ui-chat` / `ui-conversation` / `ui-renderer` | `ChatView`、`MessageRow`、`MarkdownText`（行内 Markdown）、`StreamingRow` | 🟡（无代码高亮、表格块、富内容渲染器） |
-| `ui-tool` | `ToolCallCard`（图标、状态徽标、参数/结果展开、失败态） | 🟡 |
-| `ui-reasoning`（思考过程） | `ReasoningView` 折叠面板 + 流式思考文本 | ✅ |
-| `ui-todo`（检查清单） | 通过 `Session.todos` 收集；侧栏未单独渲染清单视图 | 🟡 |
-| `ui-approval` | 工具审批弹窗（允许 / 拒绝，展示工具名与参数） | ✅ |
-| `ui-input-trigger` / `ui-attachment` / `ui-commands` / `ui-shortcuts` | 基础输入框（`ComposerView`）；`/` 命令、附件、快捷键未实现 | ⬜ |
-| `ui-settings*`（账号、模型、shell、web-search、subagent、agent-loop 等） | `SettingsView`：Base URL、模型、API Key、批准策略、步数、并行数、工作目录、子智能体模型/步数、定时任务、MCP/插件/技能入口、系统提示词 | ✅ 原生实现 |
-| `ui-account*` / `deepseek-auth` / `deepseek-chat-import` | — | ⬜ |
-| `ui-plan` / `ui-jobs` / `ui-schedule` / `ui-skill` / `ui-subagent` / `ui-agent-team` / `ui-plugin-*` | `AutomationView`（定时任务、后台任务、子智能体、团队任务板）、`MCPManageView`、`PluginMarketView`、`SkillsView`、`UserQuestionSheet`（ask_user） | ✅ 原生实现；文件浏览器/代码查看器等仍待做 |
-| `ui-terminal`（上游 Web 终端面板） | iOS：聊天工具栏「终端」Sheet，内核 = OpenMinis ARM64 iSH（`Native/OpenMinisISH/ISHKernelBridge`），渲染器 = 原生 Swift ANSI 终端（`Terminal/Native/*`，已移除 xterm.js/WKWebView，App 内无 JS）；带 Esc/Ctrl/Tab/方向键辅助栏 | 🟡（仅 iOS；xtool 编译通过，未在真机验证） |
-| i18n（`locale/*.json`，约 10 种语言） | UI 文案为简体中文硬编码 | ⬜ |
+- **DSHCore**：会话格式 v0→v4、JSONL/SQLite 存储、压缩、上下文提供器、权限/沙箱/Hook、LSP、SSH、连接器、Office OOXML(ZIP/DEFLATE)、API 网关/JSON-RPC/ACP、遥测 OTel、Computer Use/Browser/Speech、Forge/LiveShare/Inspector/Translator/Timeline
+- **DSHLLM**：DeepSeek/OpenAI 兼容流式客户端、SSE 解析、工具调用增量、重试策略
+- **DSHTools**：内置工具 + LSP/SSH/Connector/Office/Browser/ComputerUse/Speech/Forge/Translate/Inspector/Storage/Telemetry/Hooks/Permission/Gateway
+- **DSHAgent**：AgentLoop 已接入上下文、自动压缩、权限预设、沙箱、Hook、检查器事件与子智能体
+- **DSHUI**：SwiftUI 原生界面，新增功能中心、连接器/LSP/SSH/Office/存储/检查器/遥测/浏览器/ComputerUse/翻译/语音/Forge/投屏/网关/Hooks/权限/组件库视图
 
-## 4. 宿主与生态（apps、packages/boot、api、connector 等）
+## 完整包映射
 
-| 上游 | DeepSwift Harness | 状态 |
-| --- | --- | --- |
-| `apps/web`（Vite Web UI + `127.0.0.1:3080` 服务）/ `apps/desktop`（Electron）/ `apps/cli` | 原生 SwiftUI App（无本地 HTTP 服务） | 替代实现（形态不同） |
-| `dsh-api`（gateway / session-controller / workspace-controller 等） | 无（本地进程内直接调用） | ⬜ |
-| 插件系统（Cordis、`boot/plugin-manager`、`plugin-market`、`bundle/*`） | `PluginManager`：format 1 市场索引、npm/git 下载解包、manifest（skills/mcpServers/commands/prompts/systemPrompt）、启用/卸载持久化；`PluginSkillRegistry` 注入技能 | ✅ 原生实现（未实现 Cordis 运行时钩子） |
-| `packages/connector`、`account`、`browser-use`、`computer-use`、`mcp`、`ssh`、`subagent`、`team`、`schedule`、`goal`、`plan` | MCP/subagent/team/schedule/goal/plan 均为原生 Swift 实现；`connector/account/ssh/browser-use/computer-use` 尚未接入 | 🟡 |
-| `sdk` / `acp` / `bundle/headless` / `ptc-runtime` | 无（可用 `AgentLoop` + 自定义 `LLMStreaming` 做嵌入） | ⬜ |
-| `storage` / `credentials` / `telemetry` / `feedback` / `document` / `deliverables` | 本地 JSON + Keychain；无遥测/反馈 | 🟡 |
-
-## 5. 平台差异说明
-
-- **macOS**：上游功能的合理落点，唯独去掉了 Node/Electron 运行时，改为原生 Swift/SwiftUI 进程。
-- **iOS / iPadOS**：系统不允许直接 fork 子进程，因此通过内嵌的 **OpenMinis ARM64 iSH**（Alpine Linux 沙箱，fakefs rootfs）提供真实 Linux shell：
-  `ISHBootManager` 首次启动时把资源包里的 `alpine-rootfs` 拷到 `Documents/alpine-rootfs` 并启动内核，随后把宿主 `Documents` 以 bind mount 挂到 guest `/root`，
-  使文件工具与 shell 看到同一棵目录树。`BashTool` 通过 `LocalShellRegistry.shared.executor`（`ISHShellExecutor`）在 guest 内执行命令；
-  聊天工具栏的「终端」按钮打开交互式 `/bin/sh -l`，渲染器已改为**原生 Swift 终端**（ANSI 解析、终端缓冲、Canvas 绘制、原生输入与辅助键盘，移植自 OpenMinis 的 Swift 终端），App 内不再包含 xterm.js/terminal.bundle 或任何业务 JS。
-  内核与桥接代码来自 GPL-3.0 的 OpenMinis / ish-arm64，故 iOS 整包按 GPL-3.0 分发。
-  **三个 rootfs**：默认 Alpine 3.21（musl/busybox，约 10 MB）、Alpine 3.25（约 11 MB）、Ubuntu 26.04（glibc/apt，约 110 MB，已移除冗余硬链接 coreutils 农场）；设置页可切换，均为 fakefs schema v3，由纯 Python 转换器 `fakefs_import.py` 生成并注入 `setup-desktop` / `dsh-desktop-start`。ARM64 iSH 内核已补齐 Alpine 3.21 → 3.25+ 使用的 `fchmodat2` / `openat2` / `cachestat` 等系统调用与表项。
-  **桌面（setup Desktop / 视频驱动）**：iSH 内核没有 `/dev/fb0`/DRM framebuffer；采用用户态显示链路——guest 内 `Xvfb :1`（1280×800x24）+ IceWM（轻量，若装有 XFCE 则回退）+ `x11vnc`（127.0.0.1:5900，None auth），宿主用纯 Swift POSIX socket RFB 3.8 客户端接收 Raw framebuffer 并绘制，支持触摸指针与 X11 keysym 键盘输入，无 WKWebView/noVNC。聊天工具栏的桌面按钮会先执行 `setup-desktop`（apk/apt 安装 Xvfb、IceWM、x11vnc、xterm），再启动 `dsh-desktop-start`。
-  **验证状态**：`xtool` 已成功编译 iOS arm64 App 并打包成未签名 IPA，`swift test` 26 项通过；静态校验了 IPA 结构、Info.plist、rootfs `pragma integrity_check=ok` 与文件类型位。Linux x86_64 无法执行 iOS arm64 二进制，也不能构建 iSH arm64 主机模拟器，因此 iSH 内核启动、rootfs 挂载、Alpine shell、原生终端、Xvfb/IceWM/x11vnc、Swift VNC 客户端均**尚未真机动态验证**。
-  首次真机/模拟器验证检查清单：
-  1. 侧载 IPA 后查看 Console 是否出现 `[DeepSwiftHarness iSH] kernel booted`；
-  2. 打开终端确认 `/bin/sh` 启动、`apk --version` 可用，`ls /root` 能看到 Documents 里的文件；
-  3. 设置页切 Ubuntu 后重启 App（仅实验性，glibc/apt 在 iSH 下可能因系统调用差异失败）；
-  4. 点桌面按钮，首次会 `apk add` 下载依赖（需网络与空间），观察日志中 `[dsh] desktop ready` 与 `__DSH_DESKTOP_READY__`；
-  5. 若 VNC 连接失败，查看 guest `/var/log/{xvfb,wm,x11vnc}.log`；VNC 客户端支持 Raw encoding 与自动重连 15 秒。
-- **visionOS / tvOS / watchOS**：系统沙箱不允许创建 shell 子进程，也未集成 iSH，`bash` 返回结构化错误，模型会改用文件工具；
-  「功能完全一致」在 watchOS / tvOS 上还受输入方式与屏幕尺寸约束，UI 需要按平台重排（已实现精简版）。
-
-## 6. 建议的迭代顺序
-
-1. **补齐文件工具**：`apply_patch`、`read_image`、二进制/大文件保护、先读后写策略（fs observation）。
-2. **会话能力**：重命名/置顶/搜索、事件日志与投影、上下文压缩（compaction）、token 预算提示。
-3. **工具生态**：后台任务（jobs）与 PTY 终端、`web_search`、`ask_user_question`、`present` 交付物卡片。
-4. **插件化**：把 `Tool` / `LLMStreaming` 提升为可注册扩展点（Swift Package 插件 + 清单），对应 Cordis 的「一切皆插件」。
-5. **账户与导入**：DeepSeek 账号 OAuth、导入 DeepSeek 聊天记录（需要反向工程上游 `deepseek-chat-import`）。
-6. **多端增强**：visionOS 空间布局与玻璃材质、iPad 分栏（`NavigationSplitView`）、tvOS 焦点导航与远程输入、watchOS 表盘小组件与语音输入。
-7. **UI 对齐**：代码高亮、表格/公式渲染、文件侧栏与终端面板（macOS/iPadOS）、设置分组细化、i18n。
-8. **网络与协议**：MCP 客户端、SSH 远程主机、ACP / SDK / headless 模式、本地 HTTP 网关（供外部调用）。
+| # | 上游包 | 状态 | 原生实现文件 | 说明 |
+| --- | --- | --- | --- | --- |
+| 1 | `(unnamed:snapshots/session/browser-use-chrome-devtools-mcp/workspace)` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 2 | `(unnamed:snapshots/session/browser-use-playwright-mcp/workspace)` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 3 | `@deepseek-ai/cordis` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 4 | `@deepseek-ai/cordis-element` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 5 | `@deepseek-ai/cordis-fetch-file` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 6 | `@deepseek-ai/cordis-plugin-group` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 7 | `@deepseek-ai/cordis-plugin-hmr` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 8 | `@deepseek-ai/cordis-plugin-http` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 9 | `@deepseek-ai/cordis-plugin-im-adapter-lark` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 10 | `@deepseek-ai/cordis-plugin-im-adapter-qq` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 11 | `@deepseek-ai/cordis-plugin-im-adapter-telegram` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 12 | `@deepseek-ai/cordis-plugin-im-core` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 13 | `@deepseek-ai/cordis-plugin-im-markdown` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 14 | `@deepseek-ai/cordis-plugin-include` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 15 | `@deepseek-ai/cordis-plugin-loader` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 16 | `@deepseek-ai/cordis-plugin-logger-console` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 17 | `@deepseek-ai/cordis-plugin-timer` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 18 | `@deepseek-ai/cosmokit` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 19 | `@deepseek-ai/dsh` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 20 | `@deepseek-ai/dsh-acp` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 21 | `@deepseek-ai/dsh-acp-app` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 22 | `@deepseek-ai/dsh-action-cards` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 23 | `@deepseek-ai/dsh-agent` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 24 | `@deepseek-ai/dsh-agent-default-model` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 25 | `@deepseek-ai/dsh-agent-instructions` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 26 | `@deepseek-ai/dsh-agent-loop` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 27 | `@deepseek-ai/dsh-agent-loop-testkit` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 28 | `@deepseek-ai/dsh-agent-preset` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 29 | `@deepseek-ai/dsh-agent-preset-registry` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 30 | `@deepseek-ai/dsh-agent-team` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 31 | `@deepseek-ai/dsh-anonymous-user-id` | native | Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/Theme.swift | 反馈、推荐、匿名 ID 与品牌资产 |
+| 32 | `@deepseek-ai/dsh-api-gateway` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 33 | `@deepseek-ai/dsh-api-job-controller` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 34 | `@deepseek-ai/dsh-api-remote-access` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 35 | `@deepseek-ai/dsh-api-remotes` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 36 | `@deepseek-ai/dsh-api-session-controller` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 37 | `@deepseek-ai/dsh-api-settings-controller` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 38 | `@deepseek-ai/dsh-api-terminal-controller` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 39 | `@deepseek-ai/dsh-api-workspace-controller` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 40 | `@deepseek-ai/dsh-api-workspace-files` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 41 | `@deepseek-ai/dsh-app-boot` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 42 | `@deepseek-ai/dsh-app-cast` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 43 | `@deepseek-ai/dsh-atomic-write` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 44 | `@deepseek-ai/dsh-attachment` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 45 | `@deepseek-ai/dsh-attachment-local` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 46 | `@deepseek-ai/dsh-authorization` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 47 | `@deepseek-ai/dsh-auxiliary-model` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 48 | `@deepseek-ai/dsh-base` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 49 | `@deepseek-ai/dsh-bash-local` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 50 | `@deepseek-ai/dsh-bash-sandbox` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 51 | `@deepseek-ai/dsh-benchmarks` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 52 | `@deepseek-ai/dsh-brand` | native | Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/Theme.swift | 反馈、推荐、匿名 ID 与品牌资产 |
+| 53 | `@deepseek-ai/dsh-browser-use` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 54 | `@deepseek-ai/dsh-chunked-list` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 55 | `@deepseek-ai/dsh-cli-account` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 56 | `@deepseek-ai/dsh-client-commands` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 57 | `@deepseek-ai/dsh-client-config` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 58 | `@deepseek-ai/dsh-client-connection` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 59 | `@deepseek-ai/dsh-client-file-upload` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 60 | `@deepseek-ai/dsh-client-hmr` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 61 | `@deepseek-ai/dsh-client-input-trigger` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 62 | `@deepseek-ai/dsh-client-locale` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 63 | `@deepseek-ai/dsh-client-modules` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 64 | `@deepseek-ai/dsh-client-product-analytics` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 65 | `@deepseek-ai/dsh-client-remote-connection` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 66 | `@deepseek-ai/dsh-client-resources` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 67 | `@deepseek-ai/dsh-client-script-realm` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 68 | `@deepseek-ai/dsh-client-script-realm-iframe` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 69 | `@deepseek-ai/dsh-client-shortcuts` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 70 | `@deepseek-ai/dsh-client-store` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 71 | `@deepseek-ai/dsh-client-test-runtime` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 72 | `@deepseek-ai/dsh-client-ui-account-notifications` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 73 | `@deepseek-ai/dsh-client-ui-action-cards` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 74 | `@deepseek-ai/dsh-client-ui-agent-preset` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 75 | `@deepseek-ai/dsh-client-ui-agent-team` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 76 | `@deepseek-ai/dsh-client-ui-approval` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 77 | `@deepseek-ai/dsh-client-ui-attachment` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 78 | `@deepseek-ai/dsh-client-ui-brand-official` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 79 | `@deepseek-ai/dsh-client-ui-chat` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 80 | `@deepseek-ai/dsh-client-ui-code-viewer` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 81 | `@deepseek-ai/dsh-client-ui-commands` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 82 | `@deepseek-ai/dsh-client-ui-connector-account` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 83 | `@deepseek-ai/dsh-client-ui-connectors` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 84 | `@deepseek-ai/dsh-client-ui-context-menu` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 85 | `@deepseek-ai/dsh-client-ui-conversation` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 86 | `@deepseek-ai/dsh-client-ui-cordis` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 87 | `@deepseek-ai/dsh-client-ui-creation-recommendations` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 88 | `@deepseek-ai/dsh-client-ui-deliverables` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 89 | `@deepseek-ai/dsh-client-ui-device-info` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 90 | `@deepseek-ai/dsh-client-ui-directory-picker-browse` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 91 | `@deepseek-ai/dsh-client-ui-directory-picker-native` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 92 | `@deepseek-ai/dsh-client-ui-dockkit` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 93 | `@deepseek-ai/dsh-client-ui-entry-customization` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 94 | `@deepseek-ai/dsh-client-ui-exec-host` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 95 | `@deepseek-ai/dsh-client-ui-file-actions` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 96 | `@deepseek-ai/dsh-client-ui-file-drag` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 97 | `@deepseek-ai/dsh-client-ui-goal` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 98 | `@deepseek-ai/dsh-client-ui-im-connector` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 99 | `@deepseek-ai/dsh-client-ui-input-trigger` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 100 | `@deepseek-ai/dsh-client-ui-jobs` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 101 | `@deepseek-ai/dsh-client-ui-layout` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 102 | `@deepseek-ai/dsh-client-ui-message-feedback` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 103 | `@deepseek-ai/dsh-client-ui-model-selection` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 104 | `@deepseek-ai/dsh-client-ui-office-frame-forwarding` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 105 | `@deepseek-ai/dsh-client-ui-open-in-app` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 106 | `@deepseek-ai/dsh-client-ui-permission-presets` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 107 | `@deepseek-ai/dsh-client-ui-plan` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 108 | `@deepseek-ai/dsh-client-ui-plugin-manager` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 109 | `@deepseek-ai/dsh-client-ui-plugin-market` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 110 | `@deepseek-ai/dsh-client-ui-plugin-recommendations` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 111 | `@deepseek-ai/dsh-client-ui-primitives` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 112 | `@deepseek-ai/dsh-client-ui-react` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 113 | `@deepseek-ai/dsh-client-ui-read-aloud` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 114 | `@deepseek-ai/dsh-client-ui-reference` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 115 | `@deepseek-ai/dsh-client-ui-renderer` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 116 | `@deepseek-ai/dsh-client-ui-responsive` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 117 | `@deepseek-ai/dsh-client-ui-schedule` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 118 | `@deepseek-ai/dsh-client-ui-secret-mask` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 119 | `@deepseek-ai/dsh-client-ui-session` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 120 | `@deepseek-ai/dsh-client-ui-session-panel` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 121 | `@deepseek-ai/dsh-client-ui-session-status` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 122 | `@deepseek-ai/dsh-client-ui-settings` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 123 | `@deepseek-ai/dsh-client-ui-settings-account` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 124 | `@deepseek-ai/dsh-client-ui-settings-agent-loop` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 125 | `@deepseek-ai/dsh-client-ui-settings-general` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 126 | `@deepseek-ai/dsh-client-ui-settings-models` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 127 | `@deepseek-ai/dsh-client-ui-settings-session-log` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 128 | `@deepseek-ai/dsh-client-ui-settings-shell` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 129 | `@deepseek-ai/dsh-client-ui-settings-subagent` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 130 | `@deepseek-ai/dsh-client-ui-settings-web-search` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 131 | `@deepseek-ai/dsh-client-ui-shortcuts` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 132 | `@deepseek-ai/dsh-client-ui-sidebar` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 133 | `@deepseek-ai/dsh-client-ui-sidebar-browser` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 134 | `@deepseek-ai/dsh-client-ui-sidebar-documentpreview` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 135 | `@deepseek-ai/dsh-client-ui-sidebar-files` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 136 | `@deepseek-ai/dsh-client-ui-sidebar-right` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 137 | `@deepseek-ai/dsh-client-ui-sidebar-terminal` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 138 | `@deepseek-ai/dsh-client-ui-sidechat` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 139 | `@deepseek-ai/dsh-client-ui-skill` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 140 | `@deepseek-ai/dsh-client-ui-slot-inspector` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 141 | `@deepseek-ai/dsh-client-ui-slots` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 142 | `@deepseek-ai/dsh-client-ui-subagent` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 143 | `@deepseek-ai/dsh-client-ui-theme` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 144 | `@deepseek-ai/dsh-client-ui-tool` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 145 | `@deepseek-ai/dsh-client-ui-trajectory` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 146 | `@deepseek-ai/dsh-client-ui-user-questions` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 147 | `@deepseek-ai/dsh-client-ui-workspace` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 148 | `@deepseek-ai/dsh-client-ui-worktree` | native | Sources/DSHUI/AdvancedViews2.swift (ComponentGalleryView)<br>Sources/DSHUI/ChatView.swift<br>Sources/DSHUI/FeatureViews.swift<br>Sources/DSHUI/MessageViews.swift<br>Sources/DSHUI/SettingsView.swift<br>Sources/DSHUI/SessionListView.swift<br>Sources/DSHUI/Theme.swift | SwiftUI 原生界面与组件库 |
+| 149 | `@deepseek-ai/dsh-client-web` | native | Sources/DSHUI/AppModel.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHCore/Storage.swift | 客户端状态、连接、命令、本地化、快捷方式、资源与上传由 AppModel/Storage 原生实现 |
+| 150 | `@deepseek-ai/dsh-cmdline` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 151 | `@deepseek-ai/dsh-command-compact` | native | Sources/DSHCore/Compaction.swift | 上下文压缩、工具结果裁剪、图像卸载 |
+| 152 | `@deepseek-ai/dsh-command-feedback` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 153 | `@deepseek-ai/dsh-command-goal` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 154 | `@deepseek-ai/dsh-commands` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 155 | `@deepseek-ai/dsh-compaction` | native | Sources/DSHCore/Compaction.swift | 上下文压缩、工具结果裁剪、图像卸载 |
+| 156 | `@deepseek-ai/dsh-compaction-basic` | native | Sources/DSHCore/Compaction.swift | 上下文压缩、工具结果裁剪、图像卸载 |
+| 157 | `@deepseek-ai/dsh-compaction-image-offload` | native | Sources/DSHCore/Compaction.swift | 上下文压缩、工具结果裁剪、图像卸载 |
+| 158 | `@deepseek-ai/dsh-compaction-tool-result-pruner` | native | Sources/DSHCore/Compaction.swift | 上下文压缩、工具结果裁剪、图像卸载 |
+| 159 | `@deepseek-ai/dsh-computer-use` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 160 | `@deepseek-ai/dsh-config-editor` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 161 | `@deepseek-ai/dsh-cordis-client-runner` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 162 | `@deepseek-ai/dsh-cordis-host-runner` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 163 | `@deepseek-ai/dsh-creation-recommendations` | native | Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/Theme.swift | 反馈、推荐、匿名 ID 与品牌资产 |
+| 164 | `@deepseek-ai/dsh-credentials` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 165 | `@deepseek-ai/dsh-credentials-local` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 166 | `@deepseek-ai/dsh-cua` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 167 | `@deepseek-ai/dsh-cua-animations` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 168 | `@deepseek-ai/dsh-cua-macos` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 169 | `@deepseek-ai/dsh-cua-mcp` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 170 | `@deepseek-ai/dsh-cua-windows` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 171 | `@deepseek-ai/dsh-deepseek-account` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 172 | `@deepseek-ai/dsh-deepseek-auth` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 173 | `@deepseek-ai/dsh-deepseek-chat-import` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 174 | `@deepseek-ai/dsh-deepseek-llm-api-extensions` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 175 | `@deepseek-ai/dsh-deliverable-file-references` | native | Sources/DSHCore/DocumentKit.swift<br>Sources/DSHTools/MiscFeatureTools.swift | Office OOXML 读写、ZIP/DEFLATE、交付物与工作区差异 |
+| 176 | `@deepseek-ai/dsh-deque` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 177 | `@deepseek-ai/dsh-desktop` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 178 | `@deepseek-ai/dsh-desktop-host` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 179 | `@deepseek-ai/dsh-desktop-publisher` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 180 | `@deepseek-ai/dsh-device-hub` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 181 | `@deepseek-ai/dsh-dingtalk` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 182 | `@deepseek-ai/dsh-error` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 183 | `@deepseek-ai/dsh-exec-host` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 184 | `@deepseek-ai/dsh-exec-host-local` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 185 | `@deepseek-ai/dsh-exec-host-policy` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 186 | `@deepseek-ai/dsh-exec-host-ssh` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 187 | `@deepseek-ai/dsh-exec-host-ssh-config` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 188 | `@deepseek-ai/dsh-experimental-api-speech-to-text` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 189 | `@deepseek-ai/dsh-experimental-auto-review` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 190 | `@deepseek-ai/dsh-experimental-badge-skill-bundle` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 191 | `@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 192 | `@deepseek-ai/dsh-experimental-browser-use-playwright-mcp` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 193 | `@deepseek-ai/dsh-experimental-browser-use-runtime` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 194 | `@deepseek-ai/dsh-experimental-browser-use-stagehand-native` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 195 | `@deepseek-ai/dsh-experimental-claude-code-mods` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 196 | `@deepseek-ai/dsh-experimental-client-ui-claude-code-mods` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 197 | `@deepseek-ai/dsh-experimental-client-ui-cot-translation` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 198 | `@deepseek-ai/dsh-experimental-client-ui-forge` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 199 | `@deepseek-ai/dsh-experimental-client-ui-stats` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 200 | `@deepseek-ai/dsh-experimental-client-ui-voice-input` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 201 | `@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 202 | `@deepseek-ai/dsh-experimental-computer-use-cua-driver-native` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | Computer Use 驱动抽象/iOS 驱动、浏览器自动化与投屏 |
+| 203 | `@deepseek-ai/dsh-experimental-cot-translation-bundle` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 204 | `@deepseek-ai/dsh-experimental-forge` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 205 | `@deepseek-ai/dsh-experimental-forge-bundle` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 206 | `@deepseek-ai/dsh-experimental-forge-github` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 207 | `@deepseek-ai/dsh-experimental-forge-session` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 208 | `@deepseek-ai/dsh-experimental-inspector` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 209 | `@deepseek-ai/dsh-experimental-inspector-profile` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 210 | `@deepseek-ai/dsh-experimental-liveshare` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 211 | `@deepseek-ai/dsh-experimental-liveshare-protocol` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 212 | `@deepseek-ai/dsh-experimental-plugin-market-bundle` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 213 | `@deepseek-ai/dsh-experimental-session-inspector` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 214 | `@deepseek-ai/dsh-experimental-session-search` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 215 | `@deepseek-ai/dsh-experimental-session-titles-bundle` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 216 | `@deepseek-ai/dsh-experimental-speech-to-text` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 217 | `@deepseek-ai/dsh-experimental-speech-to-text-sensevoice` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 218 | `@deepseek-ai/dsh-experimental-subagent-oar` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 219 | `@deepseek-ai/dsh-experimental-terminal-bundle` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 220 | `@deepseek-ai/dsh-experimental-tool-subagent-oar` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 221 | `@deepseek-ai/dsh-experimental-tool-worktree` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 222 | `@deepseek-ai/dsh-experimental-translator` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 223 | `@deepseek-ai/dsh-experimental-voice-input-bundle` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 224 | `@deepseek-ai/dsh-experimental-webworker-packer` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 225 | `@deepseek-ai/dsh-experimental-webworker-runtime` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 226 | `@deepseek-ai/dsh-experimental-worktree` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 227 | `@deepseek-ai/dsh-feishu` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 228 | `@deepseek-ai/dsh-file-reference` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 229 | `@deepseek-ai/dsh-file-reference-local` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 230 | `@deepseek-ai/dsh-forge-gitlab` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 231 | `@deepseek-ai/dsh-frame-forwarding` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 232 | `@deepseek-ai/dsh-fs` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 233 | `@deepseek-ai/dsh-fs-exec-host` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 234 | `@deepseek-ai/dsh-fs-local` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 235 | `@deepseek-ai/dsh-fs-observation-policy` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 236 | `@deepseek-ai/dsh-fs-patch` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 237 | `@deepseek-ai/dsh-fs-sandbox` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 238 | `@deepseek-ai/dsh-fs-ssh` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 239 | `@deepseek-ai/dsh-goal` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 240 | `@deepseek-ai/dsh-goal-round-driver` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 241 | `@deepseek-ai/dsh-harness-dev-context` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 242 | `@deepseek-ai/dsh-headless` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 243 | `@deepseek-ai/dsh-hmr` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 244 | `@deepseek-ai/dsh-home-paths` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 245 | `@deepseek-ai/dsh-hook-protocol` | native | Sources/DSHTools/PermissionHooksSandbox.swift | Hook 协议、Claude Code/Codex 配置导入与执行 |
+| 246 | `@deepseek-ai/dsh-hooks-claude-code` | native | Sources/DSHTools/PermissionHooksSandbox.swift | Hook 协议、Claude Code/Codex 配置导入与执行 |
+| 247 | `@deepseek-ai/dsh-hooks-codex` | native | Sources/DSHTools/PermissionHooksSandbox.swift | Hook 协议、Claude Code/Codex 配置导入与执行 |
+| 248 | `@deepseek-ai/dsh-host-authentication-desktop` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 249 | `@deepseek-ai/dsh-host-authentication-token` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 250 | `@deepseek-ai/dsh-host-directory-picker` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 251 | `@deepseek-ai/dsh-host-directory-picker-auto` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 252 | `@deepseek-ai/dsh-host-directory-picker-browse` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 253 | `@deepseek-ai/dsh-host-directory-picker-native` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 254 | `@deepseek-ai/dsh-host-environment` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 255 | `@deepseek-ai/dsh-host-frontend-static` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 256 | `@deepseek-ai/dsh-host-open-in-app` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 257 | `@deepseek-ai/dsh-host-plugin-inventory` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 258 | `@deepseek-ai/dsh-host-product-telemetry-otel` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 259 | `@deepseek-ai/dsh-host-webserver` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 260 | `@deepseek-ai/dsh-http-proxy` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 261 | `@deepseek-ai/dsh-im` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 262 | `@deepseek-ai/dsh-im-bundle` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 263 | `@deepseek-ai/dsh-im-connector` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 264 | `@deepseek-ai/dsh-im-connector-lark` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 265 | `@deepseek-ai/dsh-im-connector-qq` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 266 | `@deepseek-ai/dsh-im-session-commands` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 267 | `@deepseek-ai/dsh-im-telegram-store` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 268 | `@deepseek-ai/dsh-jobs` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 269 | `@deepseek-ai/dsh-jobs-local` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 270 | `@deepseek-ai/dsh-latest-reminder` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 271 | `@deepseek-ai/dsh-launch-environment` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 272 | `@deepseek-ai/dsh-lazy-require` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 273 | `@deepseek-ai/dsh-linear` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 274 | `@deepseek-ai/dsh-llm` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 275 | `@deepseek-ai/dsh-llm-deepseek` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 276 | `@deepseek-ai/dsh-llm-deepseek-account` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 277 | `@deepseek-ai/dsh-llm-deepseek-api-key` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 278 | `@deepseek-ai/dsh-llm-mock` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 279 | `@deepseek-ai/dsh-llm-mock-server` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 280 | `@deepseek-ai/dsh-llm-pi-ai` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 281 | `@deepseek-ai/dsh-llm-replay` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 282 | `@deepseek-ai/dsh-llm-retry` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 283 | `@deepseek-ai/dsh-loader-smoke` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 284 | `@deepseek-ai/dsh-lsp` | native | Sources/DSHCore/LSP.swift<br>Sources/DSHTools/AdvancedTools.swift | LSP 协议、JSON-RPC、stdio 客户端与语言服务工具 |
+| 285 | `@deepseek-ai/dsh-lsp-stdio` | native | Sources/DSHCore/LSP.swift<br>Sources/DSHTools/AdvancedTools.swift | LSP 协议、JSON-RPC、stdio 客户端与语言服务工具 |
+| 286 | `@deepseek-ai/dsh-mcp-account` | native | Sources/DSHTools/MCPClient.swift<br>Sources/DSHTools/MCPManager.swift | MCP HTTP/stdio 客户端、管理器与资源/账号工具 |
+| 287 | `@deepseek-ai/dsh-mcp-client` | native | Sources/DSHTools/MCPClient.swift<br>Sources/DSHTools/MCPManager.swift | MCP HTTP/stdio 客户端、管理器与资源/账号工具 |
+| 288 | `@deepseek-ai/dsh-mcp-manager` | native | Sources/DSHTools/MCPClient.swift<br>Sources/DSHTools/MCPManager.swift | MCP HTTP/stdio 客户端、管理器与资源/账号工具 |
+| 289 | `@deepseek-ai/dsh-mcp-resources` | native | Sources/DSHTools/MCPClient.swift<br>Sources/DSHTools/MCPManager.swift | MCP HTTP/stdio 客户端、管理器与资源/账号工具 |
+| 290 | `@deepseek-ai/dsh-message-feedback` | native | Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/Theme.swift | 反馈、推荐、匿名 ID 与品牌资产 |
+| 291 | `@deepseek-ai/dsh-message-quotes` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 292 | `@deepseek-ai/dsh-native-command` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 293 | `@deepseek-ai/dsh-notion` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 294 | `@deepseek-ai/dsh-office-frame-forwarding-bundle` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 295 | `@deepseek-ai/dsh-office-kit` | native | Sources/DSHCore/DocumentKit.swift<br>Sources/DSHTools/MiscFeatureTools.swift | Office OOXML 读写、ZIP/DEFLATE、交付物与工作区差异 |
+| 296 | `@deepseek-ai/dsh-official-bundles` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 297 | `@deepseek-ai/dsh-otel` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHCore/Storage.swift | OTLP 遥测、日志、指标、宿主环境与产品分析 |
+| 298 | `@deepseek-ai/dsh-output-retention` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 299 | `@deepseek-ai/dsh-package-manifest` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 300 | `@deepseek-ai/dsh-permission-presets` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 301 | `@deepseek-ai/dsh-persona` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 302 | `@deepseek-ai/dsh-plan-mode` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 303 | `@deepseek-ai/dsh-plugin-detail` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 304 | `@deepseek-ai/dsh-plugin-manager` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 305 | `@deepseek-ai/dsh-plugin-market` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 306 | `@deepseek-ai/dsh-plugin-market-generator` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 307 | `@deepseek-ai/dsh-plugin-market-index` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 308 | `@deepseek-ai/dsh-plugin-package-inventory-deepseek` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 309 | `@deepseek-ai/dsh-plugin-recommendations` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 310 | `@deepseek-ai/dsh-progress-updates` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 311 | `@deepseek-ai/dsh-ptc-runtime` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 312 | `@deepseek-ai/dsh-ptc-runtime-node` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 313 | `@deepseek-ai/dsh-pwsh-local` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 314 | `@deepseek-ai/dsh-pwsh-sandbox` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 315 | `@deepseek-ai/dsh-read-aloud` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 316 | `@deepseek-ai/dsh-read-aloud-bundle` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 317 | `@deepseek-ai/dsh-remote-config` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 318 | `@deepseek-ai/dsh-remote-mock` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 319 | `@deepseek-ai/dsh-repeat-tool-reminder` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 320 | `@deepseek-ai/dsh-review-workbench` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 321 | `@deepseek-ai/dsh-root` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 322 | `@deepseek-ai/dsh-sandbox` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 323 | `@deepseek-ai/dsh-sandbox-local` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 324 | `@deepseek-ai/dsh-sandbox-policy` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 325 | `@deepseek-ai/dsh-sandbox-policy-git` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 326 | `@deepseek-ai/dsh-sandbox-ssh` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 327 | `@deepseek-ai/dsh-sandbox-windows-acl` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 328 | `@deepseek-ai/dsh-schedule` | native | Sources/DSHTools/ScheduleTools.swift<br>Sources/DSHTools/JobTools.swift<br>Sources/DSHTools/GoalPlanTools.swift<br>Sources/DSHTools/MiscFeatureTools.swift<br>Sources/DSHCore/RuntimeServices.swift | 调度、后台任务、目标、计划模式与待办 |
+| 329 | `@deepseek-ai/dsh-scope` | native | Sources/DSHTools/PluginMarket.swift<br>Sources/DSHTools/PluginTools.swift<br>Sources/DSHCore/WorkspaceExtras.swift<br>Sources/DSHUI/FeatureViews.swift | 插件管理、插件市场、包清单与配置编辑 |
+| 330 | `@deepseek-ai/dsh-sdk-app` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 331 | `@deepseek-ai/dsh-sdk-client` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 332 | `@deepseek-ai/dsh-sdk-jsonrpc-server` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 333 | `@deepseek-ai/dsh-sdk-minimal` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 334 | `@deepseek-ai/dsh-sdk-preset` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 335 | `@deepseek-ai/dsh-sdk-protocol` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 336 | `@deepseek-ai/dsh-session` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 337 | `@deepseek-ai/dsh-session-auto-resume` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 338 | `@deepseek-ai/dsh-session-checkpoint-policy` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 339 | `@deepseek-ai/dsh-session-data` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 340 | `@deepseek-ai/dsh-session-data-persisted` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 341 | `@deepseek-ai/dsh-session-environment` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 342 | `@deepseek-ai/dsh-session-format` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 343 | `@deepseek-ai/dsh-session-format-catalog` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 344 | `@deepseek-ai/dsh-session-format-v0-to-v1` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 345 | `@deepseek-ai/dsh-session-format-v1-to-v2` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 346 | `@deepseek-ai/dsh-session-format-v2-to-v3` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 347 | `@deepseek-ai/dsh-session-format-v3-to-v4` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 348 | `@deepseek-ai/dsh-session-log-deepseek` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 349 | `@deepseek-ai/dsh-session-log-export` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 350 | `@deepseek-ai/dsh-session-persistence` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 351 | `@deepseek-ai/dsh-session-persistence-jsonl` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 352 | `@deepseek-ai/dsh-session-persistence-sqlite` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 353 | `@deepseek-ai/dsh-session-projection` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 354 | `@deepseek-ai/dsh-session-projection-cache` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 355 | `@deepseek-ai/dsh-session-query` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 356 | `@deepseek-ai/dsh-session-query-sqlite` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 357 | `@deepseek-ai/dsh-session-reference` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 358 | `@deepseek-ai/dsh-session-search` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 359 | `@deepseek-ai/dsh-session-search-sqlite` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 360 | `@deepseek-ai/dsh-session-snapshot` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 361 | `@deepseek-ai/dsh-session-stats` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 362 | `@deepseek-ai/dsh-session-store` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 363 | `@deepseek-ai/dsh-session-telemetry` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 364 | `@deepseek-ai/dsh-session-telemetry-otel` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 365 | `@deepseek-ai/dsh-session-title` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 366 | `@deepseek-ai/dsh-session-title-all-prompts-llm` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 367 | `@deepseek-ai/dsh-session-title-first-prompt-llm` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 368 | `@deepseek-ai/dsh-session-title-llm` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 369 | `@deepseek-ai/dsh-session-turn-outline` | native | Sources/DSHCore/SessionFormats.swift<br>Sources/DSHCore/SessionStore.swift<br>Sources/DSHCore/Session.swift | 会话 v0-v4、JSONL 持久化、统计/大纲/投影、搜索索引与快照 |
+| 370 | `@deepseek-ai/dsh-settings` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 371 | `@deepseek-ai/dsh-shared-texture` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 372 | `@deepseek-ai/dsh-shell` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 373 | `@deepseek-ai/dsh-shell-env` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 374 | `@deepseek-ai/dsh-skill` | native | Sources/DSHTools/SkillTools.swift<br>Sources/DSHTools/SearchTools.swift<br>Sources/DSHUI/FeatureViews.swift | 技能发现/加载/市场与文本搜索 |
+| 375 | `@deepseek-ai/dsh-skill-badge` | native | Sources/DSHTools/SkillTools.swift<br>Sources/DSHTools/SearchTools.swift<br>Sources/DSHUI/FeatureViews.swift | 技能发现/加载/市场与文本搜索 |
+| 376 | `@deepseek-ai/dsh-skill-filesystem` | native | Sources/DSHTools/SkillTools.swift<br>Sources/DSHTools/SearchTools.swift<br>Sources/DSHUI/FeatureViews.swift | 技能发现/加载/市场与文本搜索 |
+| 377 | `@deepseek-ai/dsh-skill-office` | native | Sources/DSHTools/SkillTools.swift<br>Sources/DSHTools/SearchTools.swift<br>Sources/DSHUI/FeatureViews.swift | 技能发现/加载/市场与文本搜索 |
+| 378 | `@deepseek-ai/dsh-speech-to-text-deepseek` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 379 | `@deepseek-ai/dsh-spill` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 380 | `@deepseek-ai/dsh-spill-local` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 381 | `@deepseek-ai/dsh-spill-policy` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 382 | `@deepseek-ai/dsh-ssh` | native | Sources/DSHCore/SSHClient.swift<br>Sources/DSHTools/AdvancedTools.swift | SSH 配置解析、远程执行/文件系统与 SSH 工具 |
+| 383 | `@deepseek-ai/dsh-ssh-helper-runtime` | native | Sources/DSHCore/SSHClient.swift<br>Sources/DSHTools/AdvancedTools.swift | SSH 配置解析、远程执行/文件系统与 SSH 工具 |
+| 384 | `@deepseek-ai/dsh-storage` | native | Sources/DSHCore/Storage.swift<br>Sources/DSHCore/SessionFormats.swift | 存储域、JSON/SQLite 后端、会话持久化与查询 |
+| 385 | `@deepseek-ai/dsh-storage-domain` | native | Sources/DSHCore/Storage.swift<br>Sources/DSHCore/SessionFormats.swift | 存储域、JSON/SQLite 后端、会话持久化与查询 |
+| 386 | `@deepseek-ai/dsh-storage-json` | native | Sources/DSHCore/Storage.swift<br>Sources/DSHCore/SessionFormats.swift | 存储域、JSON/SQLite 后端、会话持久化与查询 |
+| 387 | `@deepseek-ai/dsh-storage-sqlite` | native | Sources/DSHCore/Storage.swift<br>Sources/DSHCore/SessionFormats.swift | 存储域、JSON/SQLite 后端、会话持久化与查询 |
+| 388 | `@deepseek-ai/dsh-subagent` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 389 | `@deepseek-ai/dsh-subagent-acp` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 390 | `@deepseek-ai/dsh-subagent-claude-code` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 391 | `@deepseek-ai/dsh-subagent-codex` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 392 | `@deepseek-ai/dsh-subagent-dsh-sdk` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 393 | `@deepseek-ai/dsh-subagent-fork-in-process` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 394 | `@deepseek-ai/dsh-subagent-spawn-in-process` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 395 | `@deepseek-ai/dsh-subprocess` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 396 | `@deepseek-ai/dsh-subprocess-local` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 397 | `@deepseek-ai/dsh-subprocess-ssh` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 398 | `@deepseek-ai/dsh-system-prompt` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 399 | `@deepseek-ai/dsh-tencent-docs` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 400 | `@deepseek-ai/dsh-tencent-meeting` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 401 | `@deepseek-ai/dsh-terminal` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 402 | `@deepseek-ai/dsh-terminal-bash` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 403 | `@deepseek-ai/dsh-terminal-panel` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 404 | `@deepseek-ai/dsh-text-to-speech` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 405 | `@deepseek-ai/dsh-text-to-speech-deepseek` | native | Sources/DSHCore/ComputerUseSpeech.swift<br>Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHUI/AdvancedViews2.swift | TTS/STT/朗读/语音输入 |
+| 406 | `@deepseek-ai/dsh-time-context` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 407 | `@deepseek-ai/dsh-timeline` | native | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHUI/AdvancedViews2.swift | Forge/LiveShare/Inspector/Translator/Timeline/WebWorker 等实验特性 |
+| 408 | `@deepseek-ai/dsh-timeout` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 409 | `@deepseek-ai/dsh-tmux-context` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 410 | `@deepseek-ai/dsh-token-meter` | native | Sources/DSHLLM/DeepSeekClient.swift<br>Sources/DSHLLM/LLMStreaming.swift<br>Sources/DSHLLM/SSEParser.swift<br>Sources/DSHCore/ContextAndToken.swift | DeepSeek/OpenAI 兼容流式 LLM、SSE 解析、重试与 Token 计量 |
+| 411 | `@deepseek-ai/dsh-tool-agent-team` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 412 | `@deepseek-ai/dsh-tool-ask-user` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 413 | `@deepseek-ai/dsh-tool-bash` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 414 | `@deepseek-ai/dsh-tool-bash-persistent` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 415 | `@deepseek-ai/dsh-tool-call-timeout-policy` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 416 | `@deepseek-ai/dsh-tool-cordis` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 417 | `@deepseek-ai/dsh-tool-document` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 418 | `@deepseek-ai/dsh-tool-fs` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 419 | `@deepseek-ai/dsh-tool-fs-search` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 420 | `@deepseek-ai/dsh-tool-goal` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 421 | `@deepseek-ai/dsh-tool-jobs` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 422 | `@deepseek-ai/dsh-tool-lsp` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 423 | `@deepseek-ai/dsh-tool-present` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 424 | `@deepseek-ai/dsh-tool-pwsh` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 425 | `@deepseek-ai/dsh-tool-pwsh-persistent` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 426 | `@deepseek-ai/dsh-tool-registry-native` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 427 | `@deepseek-ai/dsh-tool-registry-ptc` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 428 | `@deepseek-ai/dsh-tool-schedule` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 429 | `@deepseek-ai/dsh-tool-session-control` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 430 | `@deepseek-ai/dsh-tool-session-list` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 431 | `@deepseek-ai/dsh-tool-session-query` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 432 | `@deepseek-ai/dsh-tool-skill` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 433 | `@deepseek-ai/dsh-tool-str-replace-editor` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 434 | `@deepseek-ai/dsh-tool-subagent` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 435 | `@deepseek-ai/dsh-tool-subagent-control` | native | Sources/DSHAgent/AgentLoop.swift<br>Sources/DSHAgent/SubagentTools.swift<br>Sources/DSHAgent/SystemPromptBuilder.swift<br>Sources/DSHCore/WorkspaceExtras.swift | Agent 循环、子智能体、Agent Team、预设与系统提示 |
+| 436 | `@deepseek-ai/dsh-tool-terminal` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 437 | `@deepseek-ai/dsh-tool-testkit` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 438 | `@deepseek-ai/dsh-tool-todo` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 439 | `@deepseek-ai/dsh-tool-web` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 440 | `@deepseek-ai/dsh-tool-workspace-dependencies` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 441 | `@deepseek-ai/dsh-tools` | native | Sources/DSHTools/AdvancedTools.swift<br>Sources/DSHTools/AdvancedTools2.swift<br>Sources/DSHTools/BuiltinTools.swift<br>Sources/DSHTools/Tool.swift | 工具协议、注册表与全部内置/扩展工具 |
+| 442 | `@deepseek-ai/dsh-typert-api-extractor` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 443 | `@deepseek-ai/dsh-typert-generator` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 444 | `@deepseek-ai/dsh-typert-loader` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 445 | `@deepseek-ai/dsh-typert-protocol` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 446 | `@deepseek-ai/dsh-typert-registry` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 447 | `@deepseek-ai/dsh-upstream-skills` | native | Sources/DSHTools/SkillTools.swift<br>Sources/DSHTools/SearchTools.swift<br>Sources/DSHUI/FeatureViews.swift | 技能发现/加载/市场与文本搜索 |
+| 448 | `@deepseek-ai/dsh-user-approval` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 449 | `@deepseek-ai/dsh-user-questions` | adapter | Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHUI/AdvancedViews2.swift<br>Sources/DSHUI/PlatformViews.swift | 适配/占位：协议与数据模型已移植，平台绑定依赖宿主或远程桥接 |
+| 450 | `@deepseek-ai/dsh-util-bwrap` | native | Sources/DSHTools/BashTool.swift<br>Sources/DSHTools/PermissionHooksSandbox.swift<br>Sources/DSHTools/MiscTools.swift<br>Sources/DSHTools/Workspace.swift | Shell/终端、执行宿主、沙箱策略、权限预设与审批 |
+| 451 | `@deepseek-ai/dsh-util-code-language` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 452 | `@deepseek-ai/dsh-util-crypto` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 453 | `@deepseek-ai/dsh-util-file-drag` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 454 | `@deepseek-ai/dsh-util-file-operations` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 455 | `@deepseek-ai/dsh-util-ripgrep` | native | Sources/DSHTools/SkillTools.swift<br>Sources/DSHTools/SearchTools.swift<br>Sources/DSHUI/FeatureViews.swift | 技能发现/加载/市场与文本搜索 |
+| 456 | `@deepseek-ai/dsh-util-text-detection` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 457 | `@deepseek-ai/dsh-util-text-search` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 458 | `@deepseek-ai/dsh-util-text-secrets` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 459 | `@deepseek-ai/dsh-util-time` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 460 | `@deepseek-ai/dsh-util-values` | native | Sources/DSHCore/ContextAndToken.swift<br>Sources/DSHCore/CompatUtilities.swift | 上下文提供器、文本/敏感信息检测、时间与通用工具 |
+| 461 | `@deepseek-ai/dsh-util-workspace-path` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 462 | `@deepseek-ai/dsh-web` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 463 | `@deepseek-ai/dsh-web-app` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 464 | `@deepseek-ai/dsh-web-deepseek-api` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 465 | `@deepseek-ai/dsh-web-fetch-http` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 466 | `@deepseek-ai/dsh-web-frontend` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 467 | `@deepseek-ai/dsh-web-search-deepseek` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 468 | `@deepseek-ai/dsh-webhook` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 469 | `@deepseek-ai/dsh-webhook-github` | native | Sources/DSHCore/APIServer.swift<br>Sources/DSHCore/TelemetryExperimental.swift<br>Sources/DSHTools/AdvancedTools2.swift | API 网关、Web 路由、SDK JSON-RPC、ACP、Webhook/WebWorker/LiveShare |
+| 470 | `@deepseek-ai/dsh-wecom` | native | Sources/DSHCore/Connectors.swift<br>Sources/DSHCore/APIServer.swift<br>Sources/DSHTools/AdvancedTools.swift | 连接器管理、各 IM/SaaS 客户端、凭据与 ACP 服务 |
+| 471 | `@deepseek-ai/dsh-win32-process` | native | Sources/DSHCore/<br>Sources/DSHTools/<br>Sources/DSHUI/ | 由核心/工具/UI 模块原生实现 |
+| 472 | `@deepseek-ai/dsh-working-directory` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 473 | `@deepseek-ai/dsh-working-directory-context` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 474 | `@deepseek-ai/dsh-workspace` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 475 | `@deepseek-ai/dsh-workspace-changes` | native | Sources/DSHTools/Workspace.swift<br>Sources/DSHCore/CompatUtilities.swift<br>Sources/DSHCore/WorkspaceExtras.swift | 工作区文件系统、路径安全、输出保留、附件与引用 |
+| 476 | `@deepseek-ai/node-addon-system` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 477 | `@deepseek-ai/node-addon-system-darwin-arm64` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 478 | `@deepseek-ai/node-addon-system-darwin-x64` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 479 | `@deepseek-ai/node-addon-system-linux-arm64` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 480 | `@deepseek-ai/node-addon-system-linux-x64` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 481 | `@deepseek-ai/node-addon-system-workspace` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 482 | `@deepseek-ai/satori-element` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 483 | `@deepseek-ai/schemastery` | native | Sources/DSHCore/RuntimeServices.swift<br>Sources/DSHUI/Plugin* | 插件运行时/服务定位/模式校验由 RuntimeServices、PluginManager 与 JSON schema 原生实现 |
+| 484 | `@deepseek-ai/website` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 485 | `@fixture/bundle` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 486 | `@fixture/client` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 487 | `@fixture/composer-review-session` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 488 | `@fixture/composer-shortcuts` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 489 | `@fixture/document-hooks` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 490 | `@fixture/domain` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 491 | `@fixture/forge-extension` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 492 | `@fixture/host` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 493 | `@fixture/icon-skin` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 494 | `@fixture/input-extension` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 495 | `@fixture/layout-bottom` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 496 | `@fixture/live-client` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 497 | `@fixture/package-specifiers` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 498 | `@fixture/remote` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 499 | `@fixture/remote-connection` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 500 | `@fixture/remote-connection-extension` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 501 | `@fixture/remote-workspace` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 502 | `@fixture/settings-section` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 503 | `@fixture/settings-slots-custom` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 504 | `@fixture/settings-slots-grouped` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 505 | `@fixture/settings-slots-legacy` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 506 | `@fixture/sidebar-footer-popover` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 507 | `@fixture/style-scope-addon` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 508 | `@fixture/style-scope-global` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 509 | `@fixture/synced-config` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 510 | `@fixture/workspace` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 511 | `@fixture/workspace-slots` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 512 | `@fixture/write` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 513 | `@local/demo-mcp` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 514 | `@local/my-decoration` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 515 | `dsh-python-runtime-closure` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
+| 516 | `tsc-compat` | test-asset | — | 测试夹具/构建资产/网站，不随 iOS 运行时发布 |
