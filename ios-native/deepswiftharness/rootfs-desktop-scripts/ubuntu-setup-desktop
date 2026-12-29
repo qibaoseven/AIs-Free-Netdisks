@@ -1,9 +1,12 @@
 #!/bin/sh
-# DSH Desktop setup for iSH (Ubuntu base): Xvfb + IceWM + x11vnc + xterm.
+# DSH Desktop setup for iSH (Ubuntu 26.04 glibc base): Xvfb + IceWM + x11vnc + xterm.
 set -e
 if ! command -v Xvfb >/dev/null 2>&1; then
   echo "[dsh] installing Xvfb + IceWM + x11vnc via apt ..."
   export DEBIAN_FRONTEND=noninteractive
+  for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+    [ -f "$f" ] && sed -i -e 's|http://ports.ubuntu.com|https://mirrors.aliyun.com|g' -e 's|http://archive.ubuntu.com|https://mirrors.aliyun.com|g' -e 's|http://security.ubuntu.com|https://mirrors.aliyun.com|g' "$f" || true
+  done
   apt-get update
   apt-get install -y --no-install-recommends xvfb x11vnc icewm xterm dbus-x11 fonts-dejavu-core
 fi

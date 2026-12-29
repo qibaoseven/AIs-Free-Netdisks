@@ -105,7 +105,7 @@ $XTOOL dev build                # 输出 xtool/DeepSwiftHarness.app
 
 `Package.swift` 在 `DSH_IOS_CROSS=1` 时把 `DSHUI`、ObjC 桥接目标 `DSHISHBridge`
 与 App 目标以 **library** 形式加入（xtool 要求 App 为 library product），普通 Linux
-`swift test` 仍只编译 4 个核心模块。`xtool.yml` 只声明 bundle ID 与两个 rootfs 资源（`alpine-rootfs`、`ubuntu-rootfs`）。
+`swift test` 仍只编译 4 个核心模块。`xtool.yml` 声明 bundle ID 与三个 rootfs 资源（`alpine-rootfs`、`alpine325-rootfs`、`ubuntu2604-rootfs`）。
 
 ## 5. 打包 IPA
 
@@ -125,8 +125,9 @@ cd "$REPO"
 - 原生 SwiftUI 多端 App（iOS/iPadOS 17+ arm64）：`DeepSwiftHarness.app/DeepSwiftHarness`（约 5 MB Mach-O）。
 - 原生 Swift 终端：`Sources/DeepSwiftHarnessApp/Terminal/Native/*`（ANSI 解析、终端缓冲、Canvas 渲染、输入辅助栏）；已删除 xterm.js `terminal.bundle` 与 `WKWebView` 桥，App 内无 `.js`。
 - iSH 内核：OpenMinis/ish-arm64 的 arm64 静态库（AOT-only：`-Djit=true -Djit_emit=false`，无 JIT 可执行内存），`ISHRuntime` 提供交互终端与 `BashTool` 的 `ISHShellExecutor`。
-- Alpine 3.21 rootfs：`alpine-rootfs/`（约 10 MB，fakefs schema v3），含 `/usr/local/bin/setup-desktop`、`/usr/local/bin/dsh-desktop-start`、`/etc/profile.d/dsh.sh`。
-- Ubuntu 24.04 rootfs：`ubuntu-rootfs/`（约 107 MB，实验性），含同名桌面脚本。
+- Alpine 3.21 rootfs：`alpine-rootfs/`（约 10 MB，默认，fakefs schema v3），含 `/usr/local/bin/setup-desktop`、`/usr/local/bin/dsh-desktop-start`、`/etc/profile.d/dsh.sh`。
+- Alpine 3.25 rootfs：`alpine325-rootfs/`（约 11 MB，fakefs schema v3），同样注入桌面脚本。
+- Ubuntu 26.04 rootfs：`ubuntu2604-rootfs/`（约 110 MB，glibc/apt），桌面脚本会同步替换 deb822 `ubuntu.sources` 镜像并安装 Xvfb/IceWM/x11vnc。
 - DSH 桌面：`DesktopHost` 注册进 `DesktopHostRegistry`，聊天页工具栏打开 `ISHDesktopScreen`；guest 内运行 `Xvfb :1` + IceWM（优先，轻量）/XFCE（若已装）+ `x11vnc :5900 -nopw`；宿主是原生 Swift RFB 3.8 客户端（Raw encoding、自动重连、触摸指针、keysym 键盘）。
 - 新增工具：`apply_patch`（多文件 Add/Delete/Update/Move 补丁）与 `web_search`（DuckDuckGo HTML 解析），均已注册进 `BuiltinTools`。
 
@@ -143,5 +144,5 @@ cd "$REPO"
 - Ubuntu rootfs 是实验选项：上游 OpenMinis-CI 的 Ubuntu 仅用于 Android PRoot（见其 `LINUX.md`），iOS 仍以 Alpine + iSH 为主；glibc/apt 在 iSH 下未知；
 - 桌面依赖 `setup-desktop` 首次联网执行 `apk`/`apt` 安装 Xvfb/IceWM/x11vnc；iSH 没有 `/dev/fb0`/DRM 驱动，显示走 Xvfb + VNC 用户态链路；Xvfb、IceWM 对 iSH 系统调用（`memfd`/`shm`/`epoll` 等）的兼容性未验证；
 - VNC 客户端仅支持 Raw encoding 与 None 认证（x11vnc 以 `-nopw` 启动）、只监听 127.0.0.1，不支持剪贴板/文件传输；
-- “完整 DSH 功能”目前是核心子集 + 新增工具，上游 508 个 package 中的 MCP、subagent、jobs、插件市场、Office/演示工具、完整 UI 仍未实现，对照见 `docs/PARITY.md`；
+- MCP、subagent/Team、插件市场与插件管理、后台任务、定时任务、目标/计划、技能、会话检索控制、ask_user、交付物、文档与 worktree 已实现原生 Swift 工具和界面；上游 508 个 package 中浏览器/计算机使用、SSH、账户/connector、Office 编辑等仍未逐包移植，对照见 `docs/PARITY.md`；
 - lld 对 `-stack_size` 仅警告未实现；Nyxian SDK 仅 arm64/arm64e 设备，无模拟器版本。

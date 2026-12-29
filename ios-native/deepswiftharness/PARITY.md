@@ -32,15 +32,15 @@
 | `dsh-tool-str-replace-editor` | — | ⬜ |
 | `dsh-tool-terminal` / `dsh-tool-bash-persistent` / `dsh-tool-pwsh*` | — | ⬜ |
 | `dsh-tool-jobs` / 后台任务 | — | ⬜ |
-| `dsh-tool-subagent*` / `dsh-tool-agent-team` | — | ⬜ |
+| `dsh-tool-subagent*` / `dsh-tool-agent-team` | `SubagentTools` + `SubagentManager`：`subagent` / `subagent_fork` / `list_subagent_models` / `list_agents` / `wait_agent` / `send_message` / `interrupt_agent`、`team_task_*`；后台运行、通知注入、任务板持久化 | ✅ 原生实现 |
 | `dsh-tool-skill` / `dsh-skill` | — | ⬜ |
 | `dsh-tool-lsp` / `dsh-lsp` | — | ⬜ |
 | `dsh-tool-schedule` / `dsh-schedule`、`dsh-tool-goal` | — | ⬜ |
 | `dsh-tool-document`（Office）、`dsh-tool-present`（交付物） | — | ⬜ |
 | `dsh-tool-session-list` / `session-query` / `session-search` | — | ⬜ |
 | `dsh-tool-ask-user` / `userQuestions` | 审批弹窗只处理工具许可，不含模型提问 | ⬜ |
-| MCP（`dsh-mcp-*`、`tool-mcp-*`） | — | ⬜ |
-| browser-use / computer-use / worktree / plugin_manager / plugin_market / cordis_inspect / im / exec-host | — | ⬜ |
+| MCP（`dsh-mcp-*`、`tool-mcp-*`） | `MCPClient` / `MCPManager`：Streamable HTTP 与 stdio（macOS/Linux）、initialize / tools / resources / prompts / call，`mcp__<server>__<tool>` 代理工具与设置页管理 | ✅ 原生实现（iOS 上 stdio 受沙箱限制，建议 HTTP） |
+| worktree / plugin_manager / plugin_market / jobs / schedule / goal / plan / skill / present / document / ask_user / session_* | `WorktreeTool`、`PluginManager`+`PluginMarketTool`（format 1 索引、npm/git 安装、技能/MCP 声明）、`JobManager`、`ScheduleStore`+`ScheduleCenter`（5 段 cron / RRULE）、`GoalStore`、`PlanTool`、`SkillRegistry`、`DeliverableCenter`、`DocumentTool`、`AskUserTool`、会话检索/分叉/导出 | ✅ 原生实现；浏览器/计算机使用/IM/exec-host 等仍待接 |
 
 ## 3. 界面（packages/client）
 
@@ -54,9 +54,9 @@
 | `ui-todo`（检查清单） | 通过 `Session.todos` 收集；侧栏未单独渲染清单视图 | 🟡 |
 | `ui-approval` | 工具审批弹窗（允许 / 拒绝，展示工具名与参数） | ✅ |
 | `ui-input-trigger` / `ui-attachment` / `ui-commands` / `ui-shortcuts` | 基础输入框（`ComposerView`）；`/` 命令、附件、快捷键未实现 | ⬜ |
-| `ui-settings*`（账号、模型、shell、web-search、subagent、agent-loop 等） | `SettingsView`：Base URL、模型、API Key、批准策略、步数、并行数、工作目录、系统提示词 | 🟡 |
+| `ui-settings*`（账号、模型、shell、web-search、subagent、agent-loop 等） | `SettingsView`：Base URL、模型、API Key、批准策略、步数、并行数、工作目录、子智能体模型/步数、定时任务、MCP/插件/技能入口、系统提示词 | ✅ 原生实现 |
 | `ui-account*` / `deepseek-auth` / `deepseek-chat-import` | — | ⬜ |
-| `ui-sidebar-files` / `documentpreview` / `browser` / `right`、`ui-code-viewer`、`ui-deliverables`、`ui-trajectory`、`ui-plan`、`ui-jobs`、`ui-schedule`、`ui-skill`、`ui-subagent`、`ui-agent-team`、`ui-plugin-*`、`ui-workspace` 等 | — | ⬜ |
+| `ui-plan` / `ui-jobs` / `ui-schedule` / `ui-skill` / `ui-subagent` / `ui-agent-team` / `ui-plugin-*` | `AutomationView`（定时任务、后台任务、子智能体、团队任务板）、`MCPManageView`、`PluginMarketView`、`SkillsView`、`UserQuestionSheet`（ask_user） | ✅ 原生实现；文件浏览器/代码查看器等仍待做 |
 | `ui-terminal`（上游 Web 终端面板） | iOS：聊天工具栏「终端」Sheet，内核 = OpenMinis ARM64 iSH（`Native/OpenMinisISH/ISHKernelBridge`），渲染器 = 原生 Swift ANSI 终端（`Terminal/Native/*`，已移除 xterm.js/WKWebView，App 内无 JS）；带 Esc/Ctrl/Tab/方向键辅助栏 | 🟡（仅 iOS；xtool 编译通过，未在真机验证） |
 | i18n（`locale/*.json`，约 10 种语言） | UI 文案为简体中文硬编码 | ⬜ |
 
@@ -66,8 +66,8 @@
 | --- | --- | --- |
 | `apps/web`（Vite Web UI + `127.0.0.1:3080` 服务）/ `apps/desktop`（Electron）/ `apps/cli` | 原生 SwiftUI App（无本地 HTTP 服务） | 替代实现（形态不同） |
 | `dsh-api`（gateway / session-controller / workspace-controller 等） | 无（本地进程内直接调用） | ⬜ |
-| 插件系统（Cordis、`boot/plugin-manager`、`plugin-market`、`bundle/*`） | 无；当前工具以 `Tool` 协议 + `ToolRegistry` 静态注册来近似 | ⬜ |
-| `packages/connector`、`account`、`browser-use`、`computer-use`、`mcp`、`ssh`、`subagent`、`team`、`schedule`、`goal`、`plan` | 无 | ⬜ |
+| 插件系统（Cordis、`boot/plugin-manager`、`plugin-market`、`bundle/*`） | `PluginManager`：format 1 市场索引、npm/git 下载解包、manifest（skills/mcpServers/commands/prompts/systemPrompt）、启用/卸载持久化；`PluginSkillRegistry` 注入技能 | ✅ 原生实现（未实现 Cordis 运行时钩子） |
+| `packages/connector`、`account`、`browser-use`、`computer-use`、`mcp`、`ssh`、`subagent`、`team`、`schedule`、`goal`、`plan` | MCP/subagent/team/schedule/goal/plan 均为原生 Swift 实现；`connector/account/ssh/browser-use/computer-use` 尚未接入 | 🟡 |
 | `sdk` / `acp` / `bundle/headless` / `ptc-runtime` | 无（可用 `AgentLoop` + 自定义 `LLMStreaming` 做嵌入） | ⬜ |
 | `storage` / `credentials` / `telemetry` / `feedback` / `document` / `deliverables` | 本地 JSON + Keychain；无遥测/反馈 | 🟡 |
 
@@ -79,7 +79,7 @@
   使文件工具与 shell 看到同一棵目录树。`BashTool` 通过 `LocalShellRegistry.shared.executor`（`ISHShellExecutor`）在 guest 内执行命令；
   聊天工具栏的「终端」按钮打开交互式 `/bin/sh -l`，渲染器已改为**原生 Swift 终端**（ANSI 解析、终端缓冲、Canvas 绘制、原生输入与辅助键盘，移植自 OpenMinis 的 Swift 终端），App 内不再包含 xterm.js/terminal.bundle 或任何业务 JS。
   内核与桥接代码来自 GPL-3.0 的 OpenMinis / ish-arm64，故 iOS 整包按 GPL-3.0 分发。
-  **两个 rootfs**：默认 Alpine 3.21（musl/busybox，约 10 MB）；设置页可切换实验性 Ubuntu 24.04（glibc/apt，约 107 MB），两者均为 fakefs schema v3，由纯 Python 转换器 `Native/OpenMinisISH/deps/fakefs_import.py` 从官方 rootfs tar 生成并注入桌面脚本。
+  **三个 rootfs**：默认 Alpine 3.21（musl/busybox，约 10 MB）、Alpine 3.25（约 11 MB）、Ubuntu 26.04（glibc/apt，约 110 MB，已移除冗余硬链接 coreutils 农场）；设置页可切换，均为 fakefs schema v3，由纯 Python 转换器 `fakefs_import.py` 生成并注入 `setup-desktop` / `dsh-desktop-start`。ARM64 iSH 内核已补齐 Alpine 3.21 → 3.25+ 使用的 `fchmodat2` / `openat2` / `cachestat` 等系统调用与表项。
   **桌面（setup Desktop / 视频驱动）**：iSH 内核没有 `/dev/fb0`/DRM framebuffer；采用用户态显示链路——guest 内 `Xvfb :1`（1280×800x24）+ IceWM（轻量，若装有 XFCE 则回退）+ `x11vnc`（127.0.0.1:5900，None auth），宿主用纯 Swift POSIX socket RFB 3.8 客户端接收 Raw framebuffer 并绘制，支持触摸指针与 X11 keysym 键盘输入，无 WKWebView/noVNC。聊天工具栏的桌面按钮会先执行 `setup-desktop`（apk/apt 安装 Xvfb、IceWM、x11vnc、xterm），再启动 `dsh-desktop-start`。
   **验证状态**：`xtool` 已成功编译 iOS arm64 App 并打包成未签名 IPA，`swift test` 26 项通过；静态校验了 IPA 结构、Info.plist、rootfs `pragma integrity_check=ok` 与文件类型位。Linux x86_64 无法执行 iOS arm64 二进制，也不能构建 iSH arm64 主机模拟器，因此 iSH 内核启动、rootfs 挂载、Alpine shell、原生终端、Xvfb/IceWM/x11vnc、Swift VNC 客户端均**尚未真机动态验证**。
   首次真机/模拟器验证检查清单：

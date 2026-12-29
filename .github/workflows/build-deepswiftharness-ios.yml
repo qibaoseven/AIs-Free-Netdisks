@@ -1,0 +1,211 @@
+name: Build DeepSwift Harness iOS (macOS 15)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/trigger-deepswiftharness.txt'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: deepswiftharness-ios-macos15
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+
+      - name: Extract DeepSwift Harness source snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          tar -xzf ios-native/deepswiftharness/DeepSwiftHarness-1.0.0-src-2026-12-29.tar.gz -C work
+          test -f work/Package.swift
+          test -f work/project.yml
+
+      - name: Prepare three rootfs (Alpine 3.21 / 3.25 + Ubuntu 26.04)
+        run: |
+          set -euo pipefail
+          cd work
+          DEPS="$PWD/Native/OpenMinisISH/deps"
+          RES="$DEPS/resources"
+          SCRIPTS="$DEPS/rootfs-scripts"
+          rm -rf "$RES"
+          mkdir -p "$RES" /tmp/rootfs-tars
+          cd /tmp/rootfs-tars
+          curl -fL --retry 5 --retry-delay 3 -o alpine321.tar.gz "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.0-aarch64.tar.gz"
+          curl -fL --retry 5 --retry-delay 3 -o alpine325.tar.gz "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-minirootfs-3.25.1-aarch64.tar.gz"
+          (curl -fL --retry 5 --retry-delay 3 -o ubuntu2604.tar.gz "https://mirrors.aliyun.com/ubuntu-cdimage/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-arm64.tar.gz" || \
+           curl -fL --retry 5 --retry-delay 3 -o ubuntu2604.tar.gz "https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-arm64.tar.gz")
+          python3 "$DEPS/fakefs_import.py" alpine321.tar.gz "$RES/alpine-rootfs" > /dev/null
+          python3 "$DEPS/fakefs_import.py" alpine325.tar.gz "$RES/alpine325-rootfs" > /dev/null
+          python3 "$DEPS/fakefs_import.py" ubuntu2604.tar.gz "$RES/ubuntu2604-rootfs" > /dev/null
+          # Ubuntu 26.04 ships 115 hardlinked copies of coreutils; dereferencing them
+          # in an .app bundle inflates it by >1 GB. Keep /usr/bin/coreutils only.
+          python3 - "$RES/ubuntu2604-rootfs" <<'PY'
+import os, shutil, sqlite3, sys
+root = sys.argv[1]
+prefix = '/usr/lib/cargo/bin/coreutils/'
+db = sqlite3.connect(os.path.join(root, 'meta.db'))
+rows = db.execute("select path, inode from paths where cast(path as text) like ?", (prefix + '%',)).fetchall()
+inodes = set(r[1] for r in rows)
+db.executemany("delete from paths where path=?", [(r[0],) for r in rows])
+db.execute("delete from paths where cast(path as text)=?", ('/usr/lib/cargo/bin/coreutils',))
+remaining = set(x[0] for x in db.execute("select distinct inode from paths").fetchall())
+for ino in inodes:
+    if ino not in remaining:
+        db.execute("delete from stats where inode=?", (ino,))
+db.commit()
+assert db.execute('pragma integrity_check').fetchone()[0] == 'ok'
+db.close()
+host = os.path.join(root, 'data/usr/lib/cargo/bin/coreutils')
+if os.path.exists(host):
+    shutil.rmtree(host)
+PY
+          python3 "$DEPS/fakefs_put.py" "$RES/alpine-rootfs" /usr/local/bin/setup-desktop "$SCRIPTS/alpine-setup-desktop" 0755
+          python3 "$DEPS/fakefs_put.py" "$RES/alpine-rootfs" /usr/local/bin/dsh-desktop-start "$SCRIPTS/desktop-start" 0755
+          python3 "$DEPS/fakefs_put.py" "$RES/alpine-rootfs" /etc/profile.d/dsh.sh "$SCRIPTS/profile.sh" 0644
+          python3 "$DEPS/fakefs_put.py" "$RES/alpine325-rootfs" /usr/local/bin/setup-desktop "$SCRIPTS/alpine-setup-desktop" 0755
+          python3 "$DEPS/fakefs_put.py" "$RES/alpine325-rootfs" /usr/local/bin/dsh-desktop-start "$SCRIPTS/desktop-start" 0755
+          python3 "$DEPS/fakefs_put.py" "$RES/alpine325-rootfs" /etc/profile.d/dsh.sh "$SCRIPTS/profile.sh" 0644
+          python3 "$DEPS/fakefs_put.py" "$RES/ubuntu2604-rootfs" /usr/local/bin/setup-desktop "$SCRIPTS/ubuntu-setup-desktop" 0755
+          python3 "$DEPS/fakefs_put.py" "$RES/ubuntu2604-rootfs" /usr/local/bin/dsh-desktop-start "$SCRIPTS/desktop-start" 0755
+          du -sh "$RES"/*
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen || (brew update && brew install xcodegen)
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: |
+          cd work
+          xcodegen generate
+
+      - name: Build iOS app (Release, unsigned, arm64)
+        id: build
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          cd work
+          xcodebuild \
+            -project DeepSwiftHarness.xcodeproj \
+            -scheme DeepSwiftHarness \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" \
+            -derivedDataPath "$PWD/build/DerivedData" \
+            build 2>&1 | tee ../build.log
+
+      - name: Package IPA
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$(find work/build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -type d -name 'DeepSwiftHarness.app' | head -n1)"
+          test -n "$APP"
+          mkdir -p work/xtool
+          rm -rf work/xtool/DeepSwiftHarness.app
+          cp -R "$APP" work/xtool/DeepSwiftHarness.app
+          cd work
+          bash scripts/package_ipa.sh
+
+      - name: Verify and collect result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-out
+          if [ -f build.log ]; then gzip -9 -c build.log > ci-out/build.log.gz || true; tail -200 build.log > ci-out/tail.txt || true; fi
+          if [ "${{ steps.build.outcome }}" = "success" ] && [ -f work/dist/DeepSwiftHarness-1.0.0-unsigned.ipa ]; then
+            cp work/dist/DeepSwiftHarness-1.0.0-unsigned.ipa ci-out/
+            IPA=ci-out/DeepSwiftHarness-1.0.0-unsigned.ipa
+            {
+              echo "== sha256 =="; shasum -a 256 "$IPA"
+              echo "== unzip -tq =="; unzip -tq "$IPA" || true
+              echo "== binary =="; APP=work/xtool/DeepSwiftHarness.app; file "$APP/DeepSwiftHarness" || true
+              echo "== plist =="; plutil -p "$APP/Info.plist" || true
+              echo "== rootfs =="; ls -la "$APP" | grep rootfs || true
+              echo "== js files =="; find "$APP" -name '*.js' | head -20 || true
+            } > ci-out/verify.txt 2>&1
+            echo PASS > ci-out/status.txt
+          else
+            echo FAIL > ci-out/status.txt
+          fi
+          ls -lh ci-out > ci-out/listing.txt || true
+          bash ci/push-result.sh ci-output-deepswiftharness ci-out
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Upload IPA artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeepSwiftHarness-ios-ipa
+          path: ci-out/
+          if-no-files-found: warn
+
+      - name: Fail job if app build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
+
+  aojit-probe:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - name: Install build tools
+        run: brew install meson ninja llvm || true
+
+      - name: Clone OpenMinis ish-arm64 and build JIT CLI
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/OpenMinis/ish-arm64.git ish
+          cd ish
+          meson setup build-cli -Djit=true -Dguest_arch=arm64 -Dengine=asbestos -Dkernel=ish
+          ninja -C build-cli ish
+          ls -lh build-cli/ish
+
+      - name: Record Alpine busybox AOT image (best effort)
+        run: |
+          set -euo pipefail
+          cd ish
+          curl -fL --retry 5 -o /tmp/alpine321.tar.gz "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.0-aarch64.tar.gz"
+          rm -rf /tmp/alpine-rootfs && mkdir -p /tmp/alpine-rootfs
+          tar -xzf /tmp/alpine321.tar.gz -C /tmp/alpine-rootfs
+          printf '#!/bin/sh\necho hello\nls /\ncat /etc/alpine-release\nuname -a\n' > /tmp/alpine-rootfs/aojit-workload.sh
+          chmod +x /tmp/alpine-rootfs/aojit-workload.sh
+          chmod +x tools/jit_aot/record.sh
+          mkdir -p aot-out
+          sh tools/jit_aot/record.sh build-cli/ish /tmp/alpine-rootfs /aojit-workload.sh aot-out/aot_busybox.S busybox || \
+            sh tools/jit_aot/record.sh build-cli/ish /tmp/alpine-rootfs /aojit-workload.sh aot-out/aot_ld_musl.S ld-musl || true
+          ls -lh aot-out || true
+
+      - name: Upload AOT images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ish-aojit-images
+          path: ish/aot-out/
+          if-no-files-found: warn
