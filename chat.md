@@ -155,3 +155,13 @@
 - DSHUI 新增 FeatureHubView 与 20+ 管理/调试视图与组件库。
 - docs/upstream-packages.json 与 docs/PARITY.md 完成上游 516 个 package.json 的逐包映射（455 native / 19 adapter / 42 test-asset）。
 - swift test 37 项全部通过；xtool iOS arm64 构建成功；新 IPA 49MB。
+
+## 2026-12-30 22:58Z — DeepSwift Harness 真机工具调用卡死修复（新版 IPA）
+- 现象：真机 `bash` + `session_search` 两个工具卡同时转圈、“正在思考…”，无结果返回。
+- 根因与修复：
+  1. `AgentLoop` 原先等待全部工具完成后才一次性回填；现改为 **withTaskGroup + 逐条 yield**，快工具（如 session_search）立刻落盘并刷新 UI，慢工具/等待审批的工具不再拖住兄弟调用；每个工具加硬超时（bash 按 timeout_ms+8s，默认 180s）。
+  2. 审批原先用 modal `.alert`，且并发请求会互相取消；现改为 ChatView 底部 **内联审批条 + AppModel 审批队列**，始终可见，不再丢弹窗/误拒绝。
+  3. iOS `bash` 的 iSH 启动增加 30s 超时轮询，首条命令 20s 熔断；boot/命令超时或失败后 120s 内自动走纯 Swift `DSHFallbackShell`（pwd/cd/ls/cat/head/tail/grep/find/wc/echo/mkdir/touch/rm/cp/mv/sort/uniq/env + 管道/重定向），不再永久卡住；iSH 正常时仍走真 Linux shell。
+- 测试：`swift test` 40 项全部通过（新增后备 shell 管道/重定向、快慢工具结果先后回传 3 项）。
+- 构建：`xtool` iOS arm64 构建成功，IPA 49 MB，SHA-256 `036e1ca850da29048c45e30bb8748c4a251606241d3c6050e040b3dc65aadfa6`；源码快照 `ios-native/deepswiftharness/DeepSwiftHarness-1.0.0-src-2026-12-30.tar.gz`。
+- 验证边界：Linux 无 iOS 真机，iSH 启动/审批 UI 需在真机复测；已由代码路径与 XCTest 覆盖后备路径和并发结果流。
