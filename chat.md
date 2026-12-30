@@ -165,3 +165,10 @@
 - 测试：`swift test` 40 项全部通过（新增后备 shell 管道/重定向、快慢工具结果先后回传 3 项）。
 - 构建：`xtool` iOS arm64 构建成功，IPA 49 MB，SHA-256 `036e1ca850da29048c45e30bb8748c4a251606241d3c6050e040b3dc65aadfa6`；源码快照 `ios-native/deepswiftharness/DeepSwiftHarness-1.0.0-src-2026-12-30.tar.gz`。
 - 验证边界：Linux 无 iOS 真机，iSH 启动/审批 UI 需在真机复测；已由代码路径与 XCTest 覆盖后备路径和并发结果流。
+
+## 2026-12-30 23:12Z — DeepSwift Harness 二轮修复：iSH `task_start` 误报退出
+- 真机终端截图显示 `[进程已退出，代码 0]` 后仍出现 `/ #`，随后无输出，聊天工具调用仍卡住。
+- 用 `llvm-objdump` 反汇编 `libish.a` 的 `task_start` 证实：它调用 `pthread_create(task_thread)` 后立即返回 0，并不阻塞运行 shell。`ISHKernelBridge.m` 却在 `task_start(current)` 后无条件派发 `handleProcessExitWithCode:0`，导致每个新会话在首条输出前被标记 `_exited`、从 `gSessionsByTTY/gSessionsByPID` 移除，PTY 输出再也送不到 `ISHShellSession`（终端显示退出码 0，bash runner 收不到 sentinel/输出）。
+- 修复：仅当 `task_start` 返回负值（pthread_create 失败）时上报错误；正常退出交由 iSH `exit_hook`（`dsh_handle_process_exit`）上报。重新 `xtool` 编译（日志确认 `Compiling DSHISHBridge ISHKernelBridge.m`）并打包。
+- 新 IPA：`ios-native/releases/DeepSwiftHarness-1.0.0-unsigned.ipa`（49 MB，SHA-256 `b8ffd2144c59ff5dacb2223b2071fbccd67e8293aa48b9ac3756bbf76d95a6b7`）；源码快照覆盖为 `DeepSwiftHarness-1.0.0-src-2026-12-30.tar.gz`（现包含 `Native/OpenMinisISH/ISHKernelBridge.{h,m}`）。
+- 仍无法在 Linux 真机验证，需在设备上复测终端输入输出与 bash 工具。
