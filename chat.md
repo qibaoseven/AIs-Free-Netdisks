@@ -172,3 +172,10 @@
 - 修复：仅当 `task_start` 返回负值（pthread_create 失败）时上报错误；正常退出交由 iSH `exit_hook`（`dsh_handle_process_exit`）上报。重新 `xtool` 编译（日志确认 `Compiling DSHISHBridge ISHKernelBridge.m`）并打包。
 - 新 IPA：`ios-native/releases/DeepSwiftHarness-1.0.0-unsigned.ipa`（49 MB，SHA-256 `b8ffd2144c59ff5dacb2223b2071fbccd67e8293aa48b9ac3756bbf76d95a6b7`）；源码快照覆盖为 `DeepSwiftHarness-1.0.0-src-2026-12-30.tar.gz`（现包含 `Native/OpenMinisISH/ISHKernelBridge.{h,m}`）。
 - 仍无法在 Linux 真机验证，需在设备上复测终端输入输出与 bash 工具。
+
+## 2026-12-31 17:15Z — DeepSwift Harness Alpine iSH 预装 Python + pip
+- 用户反馈“Python 打包了但在 iSH 里用不上”。核对：`Native/iOSNative/dist/python` 是 iOS Mach-O CPython 3.15（供宿主 App 嵌入），不能作为 Linux ELF 在 Alpine iSH guest 内运行；且 IPA 里原本只有 Ubuntu rootfs 的 GCC python printers，并未包含该 framework。
+- 新增 `Native/OpenMinisISH/deps/inject_alpine_python.py`：解析 Alpine APKINDEX（main+community，v3.21/v3.25，aarch64）依赖闭包，下载并离线解包写入 fakefs `data/` + 更新 `meta.db`。Alpine 3.21 注入 Python 3.12.16 + pip 24.3.1；Alpine 3.25 注入 Python 3.14.11 + pip 26.2.1；共补齐 libffi/libexpat/mpdecimal/readline/sqlite-libs/xz-libs 等依赖与 symlink。
+- `ISHBootManager.installRootfsIfNeeded` 新增 `.dsh-rootfs-rev` 版本比对：旧安装的 Documents/alpine-rootfs 不会被“data 已存在”跳过，升级后首次启动会替换为含 Python 的新 rootfs。
+- 新 IPA 75 MB，SHA-256 `fa9238c20199e843b736ab47e362d6bce72f05df540cf2d78a4b45fd895f2bd8`；`meta.db` integrity_check=ok，IPA 内 python3.12/python3.14/pip3/os.py 与 .dsh-rootfs-rev 已校验。`xtool` 构建成功。
+- 真机复测：终端内 `python3 -V`、`pip3 -V`；Ubuntu 26.04 未预装，可 `apt` 安装。
