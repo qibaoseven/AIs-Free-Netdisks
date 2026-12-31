@@ -179,3 +179,11 @@
 - `ISHBootManager.installRootfsIfNeeded` 新增 `.dsh-rootfs-rev` 版本比对：旧安装的 Documents/alpine-rootfs 不会被“data 已存在”跳过，升级后首次启动会替换为含 Python 的新 rootfs。
 - 新 IPA 75 MB，SHA-256 `fa9238c20199e843b736ab47e362d6bce72f05df540cf2d78a4b45fd895f2bd8`；`meta.db` integrity_check=ok，IPA 内 python3.12/python3.14/pip3/os.py 与 .dsh-rootfs-rev 已校验。`xtool` 构建成功。
 - 真机复测：终端内 `python3 -V`、`pip3 -V`；Ubuntu 26.04 未预装，可 `apt` 安装。
+
+## 2026-12-31 17:45Z — DeepSwift Harness 宿主 CPython 3.15 桥接（iSH `python3` 调用 App 内 Python）
+- 按用户澄清否决“Alpine 内置 Python”方向：实现 `Native/OpenMinisISH/DSHHostPython.{h,m}`，在 App 进程内初始化 `Python.framework` 的 CPython 3.15（`HostPython/lib/python3.15` + site-packages：numpy/scipy/torch_ios/PIL/requests 等），`ISHRuntime.register()` 启动文件请求 watcher（`Documents/.dsh-host-python`）。
+- iSH guest 的 `/usr/bin/python3`、`python`、`python3.12/3.14` 替换为 shell shim（`deps/rootfs-scripts/python-host-shim.sh`，`deps/install_host_python_shim.py` 写入 fakefs data + `meta.db`）：支持 `-V`、`-c`、`-m`、脚本、管道 stdin、逐行 REPL；请求/响应走 base64 行协议（`requests/*.req` → `responses/*.resp`），guest `/root` 即宿主 Documents。
+- 新增 `Native/HostPython/sitecustomize.py`：将 `/root/...` 的 `open/io.open/os.stat/chdir/listdir/...` 映射到宿主 Documents，使脚本看到 iSH 路径。
+- 构建：`build_ios_xtool.sh` 打包 `Frameworks/Python.framework` + `HostPython/`；主程序先强链接 `-framework Python`，再以 `scripts/weaken_python_load.py` 将 Mach-O `LC_LOAD_DYLIB` 改为 `LC_LOAD_WEAK_DYLIB`（xtool lld 不支持 `-weak_framework`），`dlsym` 检查框架已加载失败时只报错不崩 App。rootfs `.dsh-rootfs-rev` 升级为 `2026-12-31-host-python-bridge-v1`，旧安装自动换新 rootfs。
+- 验证：本机 CPython 3.15 嵌入测试验证 PyConfig(home)/StringIO 捕获/PyRun_File/SystemExit(3)/REPL 持久变量；shim 模拟宿主验证 `-V/-c/stdin/script` 协议；`swift test` 40/40 通过；新 IPA 133 MB，SHA-256 `466a13dd02e3c78ac76e13ce206235d49d254f2aa0c83c68396c320f46b68176`，链接 `https://aka.doubaocdn.com/s/iaRZQAzU0I`。
+- 真机待测：首次启动替换 rootfs，终端 `python3 -V`、`python3 -c "import numpy, scipy, torch_ios; print(numpy.__version__)"`、脚本与 REPL；若 `Python.framework` 在 LiveContainer 中因签名无法加载，`/root/.dsh-host-python/error` 与 python3 stderr 会给出原因。
