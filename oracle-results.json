@@ -1,0 +1,51 @@
+[
+  {
+    "opponent": "random",
+    "wins": 10,
+    "draws": 0,
+    "games": 12,
+    "winrate": 83.3
+  },
+  {
+    "opponent": "weak",
+    "wins": 8,
+    "draws": 0,
+    "games": 12,
+    "winrate": 66.7
+  },
+  {
+    "opponent": "greedy",
+    "wins": 8,
+    "draws": 0,
+    "games": 12,
+    "winrate": 66.7
+  },
+  {
+    "opponent": "strong",
+    "wins": 9,
+    "draws": 0,
+    "games": 12,
+    "winrate": 75.0
+  },
+  {
+    "opponent": "step_00500",
+    "wins": 9,
+    "draws": 1,
+    "games": 12,
+    "winrate": 79.2
+  },
+  {
+    "opponent": "step_03500",
+    "wins": 7,
+    "draws": 0,
+    "games": 12,
+    "winrate": 58.3
+  },
+  {
+    "opponent": "step_10000",
+    "wins": 11,
+    "draws": 0,
+    "games": 12,
+    "winrate": 91.7
+  }
+]
