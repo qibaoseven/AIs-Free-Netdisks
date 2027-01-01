@@ -78,3 +78,14 @@ step   3400/10000  ce 0.3900  v 0.0071  top1 0.830  lr 3.83e-04  elapsed 933.2s 
 step   3450/10000  ce 0.3874  v 0.0044  top1 0.835  lr 3.80e-04  elapsed 946.5s  3.65 step/s
 step   3500/10000  ce 0.3868  v 0.0043  top1 0.831  lr 3.77e-04  elapsed 959.8s  3.65 step/s
 [ckpt] step 3500 → ckpt_step_003500.pt (20.0 MB, fp16)  3.647 step/s  已用 959.8s
+step   3550/10000  ce 0.3854  v 0.0039  top1 0.829  lr 3.74e-04  elapsed 977.4s  3.63 step/s
+step   3600/10000  ce 0.3858  v 0.0063  top1 0.832  lr 3.71e-04  elapsed 990.7s  3.63 step/s
+step   3650/10000  ce 0.3846  v 0.0070  top1 0.837  lr 3.68e-04  elapsed 1004.0s  3.64 step/s
+step   3700/10000  ce 0.3784  v 0.0047  top1 0.836  lr 3.64e-04  elapsed 1017.4s  3.64 step/s
+step   3750/10000  ce 0.3804  v 0.0083  top1 0.835  lr 3.61e-04  elapsed 1030.7s  3.64 step/s
+step   3800/10000  ce 0.3843  v 0.0081  top1 0.834  lr 3.58e-04  elapsed 1043.9s  3.64 step/s
+step   3850/10000  ce 0.3849  v 0.0068  top1 0.833  lr 3.55e-04  elapsed 1056.9s  3.64 step/s
+step   3900/10000  ce 0.3833  v 0.0064  top1 0.830  lr 3.51e-04  elapsed 1070.0s  3.64 step/s
+step   3950/10000  ce 0.3795  v 0.0051  top1 0.836  lr 3.48e-04  elapsed 1083.0s  3.65 step/s
+step   4000/10000  ce 0.3748  v 0.0042  top1 0.840  lr 3.45e-04  elapsed 1096.1s  3.65 step/s
+[ckpt] step 4000 → ckpt_step_004000.pt (20.0 MB, fp16)  3.649 step/s  已用 1096.1s
