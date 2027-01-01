@@ -1,0 +1,1 @@
+2027-01-01T10:18:56Z roundrobin all ckpts + 4 baselines (16 games per pair)
