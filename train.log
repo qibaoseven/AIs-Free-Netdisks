@@ -221,3 +221,4 @@ step   9900/10000  ce 0.2609  v 0.0001  top1 0.899  lr 5.01e-05  elapsed 2681.2s
 step   9950/10000  ce 0.2636  v 0.0001  top1 0.899  lr 5.00e-05  elapsed 2694.4s  3.69 step/s
 step  10000/10000  ce 0.2608  v 0.0001  top1 0.899  lr 5.00e-05  elapsed 2707.5s  3.69 step/s
 [ckpt] step 10000 → ckpt_step_010000.pt (20.0 MB, fp16)  3.693 step/s  已用 2707.5s
+[完成] 10000 步，共 2711.8s，平均 3.69 step/s

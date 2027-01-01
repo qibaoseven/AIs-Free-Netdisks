@@ -1,5 +1,5 @@
 {
-  "status": "running",
+  "status": "done",
   "device": "mps",
   "torch": "2.16.0",
   "params": 9977090,
@@ -20,10 +20,11 @@
   "ckpt_every": 500,
   "started_at": "2027-01-01T09:32:37Z",
   "step": 10000,
-  "elapsed_sec": 2707.5,
-  "step_per_sec": 3.693,
+  "elapsed_sec": 2711.8,
+  "step_per_sec": 3.688,
   "loss_ce": 0.26076,
   "loss_v": 6e-05,
   "top1": 0.8991,
-  "updated_at": "2027-01-01T10:17:45Z"
+  "updated_at": "2027-01-01T10:17:45Z",
+  "finished_at": "2027-01-01T10:17:49Z"
 }
