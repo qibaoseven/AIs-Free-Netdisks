@@ -1,0 +1,96 @@
+name: Strong Sparring Stats (strong vs strong)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/trigger-sparring.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: strong-sparring
+  cancel-in-progress: false
+
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {players: 2, n: 50, off: 0}
+          - {players: 2, n: 50, off: 50}
+          - {players: 2, n: 50, off: 100}
+          - {players: 2, n: 50, off: 150}
+          - {players: 2, n: 50, off: 200}
+          - {players: 2, n: 50, off: 250}
+          - {players: 2, n: 50, off: 300}
+          - {players: 2, n: 50, off: 350}
+          - {players: 2, n: 50, off: 400}
+          - {players: 2, n: 50, off: 450}
+          - {players: 3, n: 50, off: 0}
+          - {players: 3, n: 50, off: 50}
+          - {players: 3, n: 50, off: 100}
+          - {players: 3, n: 50, off: 150}
+          - {players: 3, n: 50, off: 200}
+          - {players: 4, n: 50, off: 0}
+          - {players: 4, n: 50, off: 50}
+          - {players: 4, n: 50, off: 100}
+          - {players: 4, n: 50, off: 150}
+          - {players: 6, n: 25, off: 0}
+          - {players: 6, n: 25, off: 25}
+          - {players: 6, n: 25, off: 50}
+          - {players: 6, n: 25, off: 75}
+          - {players: 10, n: 10, off: 0}
+          - {players: 10, n: 10, off: 10}
+          - {players: 10, n: 10, off: 20}
+          - {players: 10, n: 10, off: 30}
+          - {players: 10, n: 10, off: 40}
+          - {players: 10, n: 10, off: 50}
+          - {players: 10, n: 10, off: 60}
+          - {players: 10, n: 10, off: 70}
+          - {players: 10, n: 10, off: 80}
+          - {players: 10, n: 10, off: 90}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run shard (strong vs strong)
+        run: |
+          set -e
+          SEED=$((300000 + ${{ matrix.players }} * 100000 + ${{ matrix.off }}))
+          python3 ci/train-mps/strong_sparring.py \
+            --games "${{ matrix.players }}:${{ matrix.n }}" \
+            --seed-base "$SEED" --workers 4 --out shard-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sparring-${{ matrix.players }}-${{ matrix.off }}
+          path: shard-out
+          if-no-files-found: warn
+
+  combine:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sparring-*
+          path: artifacts
+      - name: Aggregate
+        run: |
+          mkdir -p ci-out
+          python3 ci/train-mps/aggregate_sparring.py --dir artifacts --out ci-out | tee ci-out/sparring-log.txt
+      - name: Publish result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/push-result.sh ci-output-sparring ci-out
