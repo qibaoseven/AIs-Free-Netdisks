@@ -1,0 +1,94 @@
+name: MPS Probe (macOS 15)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/trigger-mps.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mps-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: System info
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string || true
+          sysctl -n hw.ncpu || true
+          sysctl -n hw.memsize || true
+          system_profiler SPDisplaysDataType || true
+
+      - name: Install torch
+        run: |
+          python3 -V
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet torch
+          python3 -c "import torch; print('torch', torch.__version__, 'built', torch.backends.mps.is_built(), 'available', torch.backends.mps.is_available())"
+
+      - name: Probe MPS
+        shell: bash
+        run: |
+          mkdir -p ci-out
+          python3 - <<'PY' 2>&1 | tee ci-out/mps-report.txt
+          import time, torch
+          print("torch", torch.__version__)
+          print("mps built:", torch.backends.mps.is_built())
+          print("mps available:", torch.backends.mps.is_available())
+          try:
+              print("mps device count:", torch.mps.device_count())
+          except Exception as e:
+              print("mps device count err:", repr(e))
+          print("cpu threads:", torch.get_num_threads())
+
+          def bench(dev, steps=120):
+              torch.manual_seed(0)
+              m = torch.nn.Sequential(
+                  torch.nn.Linear(256, 1024), torch.nn.SiLU(),
+                  torch.nn.Linear(1024, 1024), torch.nn.SiLU(),
+                  torch.nn.Linear(1024, 1)).to(dev)
+              opt = torch.optim.Adam(m.parameters(), lr=1e-3)
+              x = torch.randn(256, 256, device=dev)
+              y = torch.randn(256, 1, device=dev)
+              for _ in range(5):
+                  opt.zero_grad(); loss = ((m(x) - y) ** 2).mean(); loss.backward(); opt.step()
+              if dev == "mps":
+                  torch.mps.synchronize()
+              t0 = time.time()
+              for _ in range(steps):
+                  opt.zero_grad(); loss = ((m(x) - y) ** 2).mean(); loss.backward(); opt.step()
+              if dev == "mps":
+                  torch.mps.synchronize()
+              dt = time.time() - t0
+              print(f"device={dev} steps={steps} sec={dt:.3f} step/s={steps/dt:.1f} final_loss={loss.item():.4f}")
+              return dt
+
+          t_cpu = bench("cpu")
+          if torch.backends.mps.is_available():
+              try:
+                  t_mps = bench("mps")
+                  print(f"speedup mps vs cpu: {t_cpu / t_mps:.2f}x")
+              except Exception as e:
+                  print("mps bench FAILED:", repr(e))
+          else:
+              print("MPS NOT AVAILABLE on this runner")
+          PY
+
+      - name: Publish result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "done $(date -u +%FT%TZ)" >> ci-out/mps-report.txt || true
+          ls -lh ci-out
+          bash ci/push-result.sh ci-output-mps ci-out
+        env:
+          GH_TOKEN: ${{ github.token }}
