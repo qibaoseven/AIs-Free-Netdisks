@@ -46,12 +46,12 @@ jobs:
           python -c "import numpy, torch; print('numpy', numpy.__version__, 'torch', torch.__version__, 'mps_built', torch.backends.mps.is_built(), 'mps_available', torch.backends.mps.is_available())"
 
       - name: Fetch BC init ckpt from ci-output-train
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          git clone --depth 1 -b ci-output-train "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$RUNNER_TEMP/train-branch"
-          ls -la "$RUNNER_TEMP/train-branch/ckpts" | tail -4
+          mkdir -p "$RUNNER_TEMP/init"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/init/ckpt_step_010000.pt" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/ci-output-train/ckpts/ckpt_step_010000.pt"
+          ls -la "$RUNNER_TEMP/init"
 
       - name: Self-play training on MPS
         shell: bash
@@ -59,14 +59,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           source "$RUNNER_TEMP/venv/bin/activate"
           MINUTES="${{ github.event.inputs.minutes || '75' }}"
           TEAMS="${{ github.event.inputs.teams || '2-4' }}"
-          python ci/train-mps/selfplay_mps.py \
-            --init "$RUNNER_TEMP/train-branch/ckpts/ckpt_step_010000.pt" \
+          OUT="$RUNNER_TEMP/selfplay-out"
+          LOG="$RUNNER_TEMP/selfplay-run.log"
+          set +e
+          python -u ci/train-mps/selfplay_mps.py \
+            --init "$RUNNER_TEMP/init/ckpt_step_010000.pt" \
             --bc-data ci/train-mps/data \
-            --out "$RUNNER_TEMP/selfplay-out" \
+            --out "$OUT" \
             --minutes "$MINUTES" \
             --teams "$TEAMS" \
             --self-prob 1.0 \
@@ -75,4 +78,15 @@ jobs:
             --update-every 1 --replay-games 40 --replay-sample 128 \
             --eval-every 150 --eval-games 4 --eval-opponents strong,greedy \
             --ckpt-every 150 \
-            --upload-branch ci-output-selfplay
+            --upload-branch ci-output-selfplay 2>&1 | tee "$LOG"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "selfplay failed rc=$rc; pushing debug log to ci-output-selfplay-debug"
+            mkdir -p "$RUNNER_TEMP/debug-out"
+            cp "$LOG" "$RUNNER_TEMP/debug-out/" || true
+            cp "$OUT/progress.json" "$RUNNER_TEMP/debug-out/" 2>/dev/null || true
+            cp "$OUT/selfplay.log" "$RUNNER_TEMP/debug-out/" 2>/dev/null || true
+            bash ci/push-result.sh ci-output-selfplay-debug "$RUNNER_TEMP/debug-out" || true
+            exit "$rc"
+          fi

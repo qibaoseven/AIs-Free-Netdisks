@@ -1,1 +1,1 @@
-2027-01-01T15:43:53Z selfplay from BC ckpt_step_010000 (75min, teams 2-4)
+2027-01-01T15:56:30Z rerun selfplay with debug log capture
