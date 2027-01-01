@@ -1,0 +1,78 @@
+name: SelfPlay MPS (macOS 15)
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: '自博弈时间预算（分钟）'
+        default: '75'
+      teams:
+        description: '每局人数范围，如 2-4'
+        default: '2-4'
+  push:
+    paths:
+      - 'ci/trigger-selfplay.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: selfplay-mps
+  cancel-in-progress: false
+
+jobs:
+  selfplay:
+    runs-on: macos-15
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: System info
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n hw.ncpu || true
+          sysctl -n hw.memsize || true
+
+      - name: Create venv and install numpy + torch
+        run: |
+          set -e
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet numpy torch
+          python -c "import numpy, torch; print('numpy', numpy.__version__, 'torch', torch.__version__, 'mps_built', torch.backends.mps.is_built(), 'mps_available', torch.backends.mps.is_available())"
+
+      - name: Fetch BC init ckpt from ci-output-train
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git clone --depth 1 -b ci-output-train "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$RUNNER_TEMP/train-branch"
+          ls -la "$RUNNER_TEMP/train-branch/ckpts" | tail -4
+
+      - name: Self-play training on MPS
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/venv/bin/activate"
+          MINUTES="${{ github.event.inputs.minutes || '75' }}"
+          TEAMS="${{ github.event.inputs.teams || '2-4' }}"
+          python ci/train-mps/selfplay_mps.py \
+            --init "$RUNNER_TEMP/train-branch/ckpts/ckpt_step_010000.pt" \
+            --bc-data ci/train-mps/data \
+            --out "$RUNNER_TEMP/selfplay-out" \
+            --minutes "$MINUTES" \
+            --teams "$TEAMS" \
+            --self-prob 1.0 \
+            --eps 0.05 --temp 1.0 \
+            --lr 1e-4 --bc-coef 0.2 --bc-batch 128 \
+            --update-every 1 --replay-games 40 --replay-sample 128 \
+            --eval-every 150 --eval-games 4 --eval-opponents strong,greedy \
+            --ckpt-every 150 \
+            --upload-branch ci-output-selfplay
