@@ -1,0 +1,612 @@
+{
+ "trail_mem": {
+  "name": "开拓者•记忆",
+  "type": "冰",
+  "path": "记忆",
+  "stars": 5
+ },
+ "the_herta": {
+  "name": "大黑塔",
+  "type": "冰",
+  "path": "智识",
+  "stars": 5
+ },
+ "rappa": {
+  "name": "乱破",
+  "type": "虚数",
+  "path": "智识",
+  "stars": 5
+ },
+ "jade": {
+  "name": "翡翠",
+  "type": "量子",
+  "path": "智识",
+  "stars": 5
+ },
+ "jingyuan": {
+  "name": "景元",
+  "type": "雷",
+  "path": "智识",
+  "stars": 5
+ },
+ "argenti": {
+  "name": "银枝",
+  "type": "物理",
+  "path": "智识",
+  "stars": 5
+ },
+ "himeko": {
+  "name": "姬子",
+  "type": "火",
+  "path": "智识",
+  "stars": 5
+ },
+ "qingque": {
+  "name": "青雀",
+  "type": "量子",
+  "path": "智识",
+  "stars": 4
+ },
+ "herta": {
+  "name": "黑塔",
+  "type": "冰",
+  "path": "智识",
+  "stars": 4
+ },
+ "serval": {
+  "name": "希露瓦",
+  "type": "雷",
+  "path": "智识",
+  "stars": 4
+ },
+ "fugue": {
+  "name": "忘归人",
+  "type": "火",
+  "path": "虚无",
+  "stars": 5
+ },
+ "jiaoqiu": {
+  "name": "椒丘",
+  "type": "火",
+  "path": "虚无",
+  "stars": 5,
+  "note": "原表写作「椒秋」，已更正为官方名「椒丘」"
+ },
+ "acheron": {
+  "name": "黄泉",
+  "type": "雷",
+  "path": "虚无",
+  "stars": 5
+ },
+ "blackswan": {
+  "name": "黑天鹅",
+  "type": "风",
+  "path": "虚无",
+  "stars": 5
+ },
+ "kafka": {
+  "name": "卡芙卡",
+  "type": "雷",
+  "path": "虚无",
+  "stars": 5
+ },
+ "silverwolf": {
+  "name": "银狼",
+  "type": "量子",
+  "path": "虚无",
+  "stars": 5
+ },
+ "welt": {
+  "name": "瓦尔特",
+  "type": "虚数",
+  "path": "虚无",
+  "stars": 5
+ },
+ "guinaifen": {
+  "name": "桂乃芬",
+  "type": "火",
+  "path": "虚无",
+  "stars": 4,
+  "note": "原表误标 5★，已修正为 4★"
+ },
+ "luka": {
+  "name": "卢卡",
+  "type": "物理",
+  "path": "虚无",
+  "stars": 4
+ },
+ "sambo": {
+  "name": "桑博",
+  "type": "风",
+  "path": "虚无",
+  "stars": 4
+ },
+ "pela": {
+  "name": "佩拉",
+  "type": "冰",
+  "path": "虚无",
+  "stars": 4
+ },
+ "yunli": {
+  "name": "云璃",
+  "type": "物理",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "firefly": {
+  "name": "流萤",
+  "type": "火",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "blade": {
+  "name": "刃",
+  "type": "风",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "jingliu": {
+  "name": "镜流",
+  "type": "冰",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "dan_heng_il": {
+  "name": "丹恒•饮月",
+  "type": "虚数",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "clara": {
+  "name": "克拉拉",
+  "type": "物理",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "misha": {
+  "name": "米沙",
+  "type": "冰",
+  "path": "毁灭",
+  "stars": 4
+ },
+ "xueyi": {
+  "name": "雪衣",
+  "type": "量子",
+  "path": "毁灭",
+  "stars": 4
+ },
+ "hook": {
+  "name": "虎克",
+  "type": "火",
+  "path": "毁灭",
+  "stars": 4
+ },
+ "trail_dest": {
+  "name": "开拓者•毁灭",
+  "type": "物理",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "arlan": {
+  "name": "阿兰",
+  "type": "雷",
+  "path": "毁灭",
+  "stars": 4
+ },
+ "sunday": {
+  "name": "星期日",
+  "type": "虚数",
+  "path": "同谐",
+  "stars": 5
+ },
+ "trail_harm": {
+  "name": "开拓者•同谐",
+  "type": "虚数",
+  "path": "同谐",
+  "stars": 5
+ },
+ "robin": {
+  "name": "知更鸟",
+  "type": "物理",
+  "path": "同谐",
+  "stars": 5
+ },
+ "sparkle": {
+  "name": "花火",
+  "type": "量子",
+  "path": "同谐",
+  "stars": 5
+ },
+ "ruanmei": {
+  "name": "阮梅",
+  "type": "冰",
+  "path": "同谐",
+  "stars": 5
+ },
+ "bronya": {
+  "name": "布洛妮娅",
+  "type": "风",
+  "path": "同谐",
+  "stars": 5
+ },
+ "hanya": {
+  "name": "寒鸦",
+  "type": "物理",
+  "path": "同谐",
+  "stars": 4
+ },
+ "yukong": {
+  "name": "驭空",
+  "type": "虚数",
+  "path": "同谐",
+  "stars": 4
+ },
+ "tingyun": {
+  "name": "停云",
+  "type": "雷",
+  "path": "同谐",
+  "stars": 4
+ },
+ "asta": {
+  "name": "爱丝妲",
+  "type": "火",
+  "path": "同谐",
+  "stars": 4
+ },
+ "feixiao": {
+  "name": "飞霄",
+  "type": "风",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "moze": {
+  "name": "貊泽",
+  "type": "量子",
+  "path": "巡猎",
+  "stars": 4
+ },
+ "march_hunt": {
+  "name": "三月七•巡猎",
+  "type": "虚数",
+  "path": "巡猎",
+  "stars": 4
+ },
+ "boothill": {
+  "name": "波提欧",
+  "type": "物理",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "topaz": {
+  "name": "托帕&账账",
+  "type": "火",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "seele": {
+  "name": "希儿",
+  "type": "量子",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "ratio": {
+  "name": "真理医生",
+  "type": "虚数",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "yanqing": {
+  "name": "彦卿",
+  "type": "冰",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "sushang": {
+  "name": "素裳",
+  "type": "物理",
+  "path": "巡猎",
+  "stars": 4
+ },
+ "dan_heng": {
+  "name": "丹恒",
+  "type": "风",
+  "path": "巡猎",
+  "stars": 4
+ },
+ "aventurine": {
+  "name": "砂金",
+  "type": "虚数",
+  "path": "存护",
+  "stars": 5
+ },
+ "fuxuan": {
+  "name": "符玄",
+  "type": "量子",
+  "path": "存护",
+  "stars": 5
+ },
+ "gepard": {
+  "name": "杰帕德",
+  "type": "冰",
+  "path": "存护",
+  "stars": 5
+ },
+ "trail_pres": {
+  "name": "开拓者•存护",
+  "type": "火",
+  "path": "存护",
+  "stars": 5
+ },
+ "march_pres": {
+  "name": "三月七•存护",
+  "type": "冰",
+  "path": "存护",
+  "stars": 4
+ },
+ "lingsha": {
+  "name": "灵砂",
+  "type": "火",
+  "path": "丰饶",
+  "stars": 5
+ },
+ "huohuo": {
+  "name": "藿藿",
+  "type": "风",
+  "path": "丰饶",
+  "stars": 5
+ },
+ "luocha": {
+  "name": "罗刹",
+  "type": "虚数",
+  "path": "丰饶",
+  "stars": 5
+ },
+ "bailu": {
+  "name": "白露",
+  "type": "雷",
+  "path": "丰饶",
+  "stars": 5
+ },
+ "gallagher": {
+  "name": "加拉赫",
+  "type": "火",
+  "path": "丰饶",
+  "stars": 4
+ },
+ "lynx": {
+  "name": "玲可",
+  "type": "量子",
+  "path": "丰饶",
+  "stars": 4
+ },
+ "natasha": {
+  "name": "娜塔莎",
+  "type": "物理",
+  "path": "丰饶",
+  "stars": 4
+ },
+ "aglaea": {
+  "name": "阿格莱雅",
+  "type": "雷",
+  "path": "记忆",
+  "stars": 5
+ },
+ "tribbie": {
+  "name": "缇宝",
+  "type": "量子",
+  "path": "同谐",
+  "stars": 5
+ },
+ "mydei": {
+  "name": "万敌",
+  "type": "虚数",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "castorice": {
+  "name": "遐蝶",
+  "type": "量子",
+  "path": "记忆",
+  "stars": 5
+ },
+ "anaxa": {
+  "name": "那刻夏",
+  "type": "风",
+  "path": "智识",
+  "stars": 5
+ },
+ "hyacine": {
+  "name": "风堇",
+  "type": "风",
+  "path": "记忆",
+  "stars": 5
+ },
+ "cipher": {
+  "name": "赛飞儿",
+  "type": "量子",
+  "path": "虚无",
+  "stars": 5
+ },
+ "phainon": {
+  "name": "白厄",
+  "type": "虚数",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "saber": {
+  "name": "Saber",
+  "type": "风",
+  "path": "毁灭",
+  "stars": 5
+ },
+ "archer": {
+  "name": "Archer",
+  "type": "量子",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "hysilens": {
+  "name": "海瑟音",
+  "type": "物理",
+  "path": "虚无",
+  "stars": 5
+ },
+ "cerydra": {
+  "name": "刻律德菈",
+  "type": "风",
+  "path": "同谐",
+  "stars": 5
+ },
+ "evernight": {
+  "name": "长夜月",
+  "type": "冰",
+  "path": "记忆",
+  "stars": 5
+ },
+ "dan_heng_ter": {
+  "name": "丹恒•腾荒",
+  "type": "物理",
+  "path": "存护",
+  "stars": 5
+ },
+ "cyrene": {
+  "name": "昔涟",
+  "type": "冰",
+  "path": "记忆",
+  "stars": 5
+ },
+ "constance": {
+  "name": "大丽花",
+  "type": "火",
+  "path": "虚无",
+  "stars": 5
+ },
+ "sparxie": {
+  "name": "火花",
+  "type": "火",
+  "path": "欢愉",
+  "stars": 5
+ },
+ "yaoguang": {
+  "name": "爻光",
+  "type": "物理",
+  "path": "欢愉",
+  "stars": 5
+ },
+ "undying": {
+  "name": "不死徒",
+  "type": "雷",
+  "path": "巡猎",
+  "stars": 5
+ },
+ "silverwolf999": {
+  "name": "银狼 Lv.999",
+  "type": "虚数",
+  "path": "欢愉",
+  "stars": 5
+ },
+ "evanescia": {
+  "name": "绯英",
+  "type": "物理",
+  "path": "欢愉",
+  "stars": 5
+ },
+ "trail_elat": {
+  "name": "开拓者•欢愉",
+  "type": "虚数",
+  "path": "欢愉",
+  "stars": 5,
+  "note": "默认设定：虚数/欢愉/5★"
+ },
+ "blade_thousand": {
+  "name": "千冶•刃",
+  "type": "火",
+  "path": "虚无",
+  "stars": 5,
+  "note": "4.3 新角色：虚无•火；星核猎手、燃血、减益"
+ },
+ "himeko_depart": {
+  "name": "姬子•启行",
+  "type": "火",
+  "path": "智识",
+  "stars": 5,
+  "note": "4.4 新角色：智识•火；领航员/星穹列车"
+ },
+ "rin": {
+  "name": "远坂凛",
+  "type": "量子",
+  "path": "智识",
+  "stars": 5,
+  "note": "4.4 新角色（Fate 联动）：智识•量子；宝石能量/连携"
+ },
+ "gilgamesh": {
+  "name": "吉尔伽美什",
+  "type": "雷",
+  "path": "毁灭",
+  "stars": 5,
+  "note": "4.4 新角色（Fate 联动）：毁灭•雷；利息/王之财宝"
+ },
+ "robin_summer": {
+  "name": "知更鸟•晴歌",
+  "type": "风",
+  "path": "记忆",
+  "stars": 5,
+  "note": "4.5 新角色：记忆•风；夏空飞鸟/氛围"
+ },
+ "aventurine_wave": {
+  "name": "砂金•波戏",
+  "type": "量子",
+  "path": "欢愉",
+  "stars": 5,
+  "note": "4.5 新角色：欢愉•量子；激情/欢愉战技"
+ },
+ "pearl": {
+  "name": "珍珠",
+  "type": "量子",
+  "path": "虚无",
+  "stars": 5,
+  "note": "4.6 新角色：属性命途为预测（量子•虚无）；蚌珠易伤"
+ },
+ "ahha": {
+  "name": "星神★阿哈",
+  "type": "量子",
+  "path": "欢愉",
+  "stars": 5,
+  "note": "4.7 新角色：欢愉•量子；阿哈时刻/星神权能"
+ },
+ "ellen": {
+  "name": "艾莲",
+  "type": "冰",
+  "path": "毁灭",
+  "stars": 5,
+  "note": "4.8 新角色：毁灭•冰；强化普攻/鲨牙布/与耀嘉音连携"
+ },
+ "astra_yao": {
+  "name": "耀嘉音",
+  "type": "量子",
+  "path": "同谐",
+  "stars": 5,
+  "note": "4.8 新角色：同谐•量子；普攻加成/与艾莲连携"
+ },
+ "trail_final": {
+  "name": "开拓者•终末",
+  "type": "风",
+  "path": "终焉",
+  "stars": 5,
+  "note": "5.0 预测：风/终焉/5★；终焉易伤、与流萤•末光连携"
+ },
+ "firefly_afterflare": {
+  "name": "流萤•末光",
+  "type": "火",
+  "path": "终焉",
+  "stars": 5,
+  "note": "5.0 预测：火/终焉/5★；末光强化战绩、与开拓者•终末连携"
+ },
+ "mikhail": {
+  "name": "米哈伊尔",
+  "type": "物理",
+  "path": "同谐",
+  "stars": 5,
+  "note": "5.0 预测：物理/同谐/5★；全队回能、强化技能"
+ }
+}

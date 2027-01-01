@@ -234,6 +234,7 @@ def main(argv=None) -> int:
     torch.manual_seed(args.seed)
     cfg = dict(state_dim=state_dim, act_dim=act_dim, n_chars=n_chars, d=args.d,
                layers=args.layers, hidden=args.hidden, heads=args.heads, n_teams=args.n_teams)
+    save_cfg = dict(cfg, arch=2)
     model = ActionScorerV2(**cfg).to(device)
     n_params = model.n_params()
     log(f"[模型] ActionScorerV2 {cfg}  参数 {n_params:,}")
@@ -305,7 +306,7 @@ def main(argv=None) -> int:
             meta = dict(progress, fp16=True)
             ckpt_path = out / "ckpts" / f"ckpt_step_{step:06d}.pt"
             sd = {k: v.detach().to("cpu", torch.float16) for k, v in model.state_dict().items()}
-            torch.save({"cfg": cfg, "state_dict": sd, "fp16": True, "meta": meta}, ckpt_path)
+            torch.save({"cfg": save_cfg, "state_dict": sd, "fp16": True, "meta": meta}, ckpt_path)
             (out / "progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2))
             mb = ckpt_path.stat().st_size / 1e6
             log(f"[ckpt] step {step} → {ckpt_path.name} ({mb:.1f} MB, fp16)  "

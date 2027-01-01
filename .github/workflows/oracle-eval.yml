@@ -1,0 +1,78 @@
+name: Oracle (Strong AI) Eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      oracle_step:
+        description: '强档 AI 合并的 1 号模型步数'
+        default: '10000'
+      opponents:
+        description: '对手列表（random,weak,greedy,strong,step:00500 ...）'
+        default: 'random,weak,greedy,strong,step:00500,step:03500,step:010000'
+      games:
+        description: '每对手局数'
+        default: '12'
+  push:
+    paths:
+      - 'ci/trigger-oracle.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oracle-eval
+  cancel-in-progress: false
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install numpy + torch (cpu)
+        run: |
+          set -e
+          python -m pip install --quiet --upgrade numpy
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet numpy
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -c "import torch; print('torch', torch.__version__)"
+
+      - name: Fetch ckpts from ci-output-train
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git clone --depth 1 -b ci-output-train "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$RUNNER_TEMP/train-branch"
+          ls "$RUNNER_TEMP/train-branch/ckpts"
+
+      - name: Run oracle eval
+        shell: bash
+        run: |
+          set -euo pipefail
+          STEP="${{ github.event.inputs.oracle_step || '10000' }}"
+          OPP="${{ github.event.inputs.opponents || 'random,weak,greedy,strong,step:00500,step:03500,step:010000' }}"
+          GAMES="${{ github.event.inputs.games || '12' }}"
+          CKPT=$(printf "$RUNNER_TEMP/train-branch/ckpts/ckpt_step_%06d.pt" "$STEP")
+          test -f "$CKPT"
+          mkdir -p ci-out
+          python ci/train-mps/eval_oracle.py \
+            --oracle-ckpt "$CKPT" \
+            --opponents "$OPP" \
+            --ckpt-dir "$RUNNER_TEMP/train-branch/ckpts" \
+            --games "$GAMES" \
+            --workers 4 \
+            --out ci-out 2>&1 | tee ci-out/oracle-log.txt
+
+      - name: Publish result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/push-result.sh ci-output-oracle ci-out

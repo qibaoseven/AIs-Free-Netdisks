@@ -1,0 +1,234 @@
+{
+ "note": "2.7 及以后角色版本表（2027-01-01 核对）；mentioned=提到过→保留原样或加强；remaining/nerfed=已重编技能削弱（含 2027-01-01 追加的开拓者•终末，轻度削弱）",
+ "versions": {
+  "sunday": [
+   2,
+   7
+  ],
+  "fugue": [
+   2,
+   7
+  ],
+  "the_herta": [
+   3,
+   0
+  ],
+  "aglaea": [
+   3,
+   0
+  ],
+  "trail_mem": [
+   3,
+   0
+  ],
+  "tribbie": [
+   3,
+   1
+  ],
+  "mydei": [
+   3,
+   1
+  ],
+  "castorice": [
+   3,
+   2
+  ],
+  "anaxa": [
+   3,
+   2
+  ],
+  "hyacine": [
+   3,
+   3
+  ],
+  "cipher": [
+   3,
+   3
+  ],
+  "phainon": [
+   3,
+   4
+  ],
+  "saber": [
+   3,
+   4
+  ],
+  "archer": [
+   3,
+   4
+  ],
+  "hysilens": [
+   3,
+   5
+  ],
+  "cerydra": [
+   3,
+   5
+  ],
+  "evernight": [
+   3,
+   6
+  ],
+  "dan_heng_ter": [
+   3,
+   6
+  ],
+  "cyrene": [
+   3,
+   7
+  ],
+  "constance": [
+   3,
+   8
+  ],
+  "sparxie": [
+   4,
+   0
+  ],
+  "yaoguang": [
+   4,
+   0
+  ],
+  "undying": [
+   4,
+   1
+  ],
+  "silverwolf999": [
+   4,
+   2
+  ],
+  "evanescia": [
+   4,
+   2
+  ],
+  "trail_elat": [
+   4,
+   2
+  ],
+  "blade_thousand": [
+   4,
+   3
+  ],
+  "himeko_depart": [
+   4,
+   4
+  ],
+  "rin": [
+   4,
+   4
+  ],
+  "gilgamesh": [
+   4,
+   4
+  ],
+  "robin_summer": [
+   4,
+   5
+  ],
+  "aventurine_wave": [
+   4,
+   5
+  ],
+  "pearl": [
+   4,
+   6
+  ],
+  "ahha": [
+   4,
+   7
+  ],
+  "ellen": [
+   4,
+   8
+  ],
+  "astra_yao": [
+   4,
+   8
+  ],
+  "trail_final": [
+   5,
+   0
+  ],
+  "firefly_afterflare": [
+   5,
+   0
+  ],
+  "mikhail": [
+   5,
+   0
+  ]
+ },
+ "mentioned": [
+  "mikhail",
+  "firefly_afterflare",
+  "silverwolf999",
+  "cerydra",
+  "ellen",
+  "robin_summer",
+  "blade_thousand",
+  "the_herta",
+  "aglaea",
+  "phainon",
+  "ahha"
+ ],
+ "remaining": [
+  "sunday",
+  "fugue",
+  "trail_mem",
+  "tribbie",
+  "mydei",
+  "castorice",
+  "anaxa",
+  "hyacine",
+  "cipher",
+  "saber",
+  "archer",
+  "hysilens",
+  "evernight",
+  "dan_heng_ter",
+  "cyrene",
+  "constance",
+  "sparxie",
+  "yaoguang",
+  "undying",
+  "evanescia",
+  "trail_elat",
+  "himeko_depart",
+  "rin",
+  "gilgamesh",
+  "aventurine_wave",
+  "pearl",
+  "astra_yao",
+  "trail_final"
+ ],
+ "nerfed": [
+  "sunday",
+  "fugue",
+  "trail_mem",
+  "tribbie",
+  "mydei",
+  "castorice",
+  "anaxa",
+  "hyacine",
+  "cipher",
+  "saber",
+  "archer",
+  "hysilens",
+  "evernight",
+  "dan_heng_ter",
+  "cyrene",
+  "constance",
+  "sparxie",
+  "yaoguang",
+  "undying",
+  "evanescia",
+  "trail_elat",
+  "himeko_depart",
+  "rin",
+  "gilgamesh",
+  "aventurine_wave",
+  "pearl",
+  "astra_yao",
+  "trail_final"
+ ]
+}

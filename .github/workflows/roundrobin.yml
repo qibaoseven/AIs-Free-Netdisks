@@ -1,0 +1,71 @@
+name: Round Robin (ckpts vs baselines)
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: '每对局数（先后手各一半，建议偶数）'
+        default: '16'
+      steps:
+        description: '要评测的步数（逗号分隔）或 all'
+        default: 'all'
+  push:
+    paths:
+      - 'ci/trigger-roundrobin.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roundrobin
+  cancel-in-progress: false
+
+jobs:
+  roundrobin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install numpy + torch (cpu)
+        run: |
+          set -e
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet numpy
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -c "import torch; print('torch', torch.__version__)"
+
+      - name: Fetch ckpts from ci-output-train
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git clone --depth 1 -b ci-output-train "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$RUNNER_TEMP/train-branch"
+          ls "$RUNNER_TEMP/train-branch/ckpts"
+          echo "ckpt count: $(ls "$RUNNER_TEMP/train-branch/ckpts" | wc -l)"
+
+      - name: Run round robin
+        shell: bash
+        run: |
+          set -euo pipefail
+          GAMES="${{ github.event.inputs.games || '16' }}"
+          STEPS="${{ github.event.inputs.steps || 'all' }}"
+          mkdir -p ci-out
+          python ci/train-mps/eval_roundrobin.py \
+            --ckpt-dir "$RUNNER_TEMP/train-branch/ckpts" \
+            --steps "$STEPS" \
+            --games "$GAMES" \
+            --workers 4 \
+            --out ci-out 2>&1 | tee ci-out/roundrobin-log.txt
+
+      - name: Publish result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/push-result.sh ci-output-roundrobin ci-out
