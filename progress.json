@@ -22,17 +22,17 @@
   "ckpt_every": 150,
   "started_at": "2027-01-01T16:03:23Z",
   "games": 1200,
-  "decisions": 96559,
-  "timeouts": 123,
-  "elapsed_sec": 4265.6,
-  "games_per_min": 17.81,
+  "decisions": 113533,
+  "timeouts": 161,
+  "elapsed_sec": 4267.1,
+  "games_per_min": 16.87,
   "selfplay_winrate": 1.0,
-  "loss": 0.8222,
+  "loss": -0.8554,
   "eval": {
     "strong": 0.25,
     "greedy": 0.0,
     "score": 0.125
   },
   "best_strong": 0.75,
-  "updated_at": "2027-01-01T17:02:20Z"
+  "updated_at": "2027-01-01T17:14:30Z"
 }
