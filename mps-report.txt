@@ -1,0 +1,11 @@
+/Users/runner/work/_temp/venv/lib/python3.15/site-packages/torch/_subclasses/functional_tensor.py:376: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+torch 2.16.0
+mps built: True
+mps available: True
+mps device count: 1
+cpu threads: 3
+device=cpu steps=120 sec=3.561 step/s=33.7 final_loss=0.0000
+device=mps steps=120 sec=0.385 step/s=311.7 final_loss=0.0000
+speedup mps vs cpu: 9.25x
+done 2027-01-01T09:27:00Z
