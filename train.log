@@ -1,0 +1,14 @@
+[数据] 样本 13012  state_dim=1148  act_dim=22  n_chars=100
+[模型] ActionScorerV2 {'state_dim': 1148, 'act_dim': 22, 'n_chars': 100, 'd': 384, 'layers': 5, 'hidden': 512, 'heads': 8, 'n_teams': 12}  参数 9,977,090
+[训练] 开始：10000 步，batch=256，每 500 步存 ckpt 并上传
+step     50/10000  ce 1.2414  v 1.1103  top1 0.456  lr 5.00e-04  elapsed 13.9s  3.59 step/s
+step    100/10000  ce 0.9488  v 0.4973  top1 0.608  lr 5.00e-04  elapsed 27.8s  3.60 step/s
+step    150/10000  ce 0.7940  v 0.2271  top1 0.678  lr 5.00e-04  elapsed 41.8s  3.59 step/s
+step    200/10000  ce 0.6988  v 0.1135  top1 0.722  lr 5.00e-04  elapsed 55.4s  3.61 step/s
+step    250/10000  ce 0.6505  v 0.0597  top1 0.742  lr 4.99e-04  elapsed 68.9s  3.63 step/s
+step    300/10000  ce 0.6129  v 0.0382  top1 0.756  lr 4.99e-04  elapsed 82.3s  3.65 step/s
+step    350/10000  ce 0.5926  v 0.0341  top1 0.764  lr 4.99e-04  elapsed 96.3s  3.63 step/s
+step    400/10000  ce 0.5722  v 0.0224  top1 0.774  lr 4.98e-04  elapsed 109.3s  3.66 step/s
+step    450/10000  ce 0.5597  v 0.0186  top1 0.775  lr 4.98e-04  elapsed 123.5s  3.64 step/s
+step    500/10000  ce 0.5522  v 0.0275  top1 0.775  lr 4.97e-04  elapsed 137.4s  3.64 step/s
+[ckpt] step 500 → ckpt_step_000500.pt (20.0 MB, fp16)  3.638 step/s  已用 137.4s

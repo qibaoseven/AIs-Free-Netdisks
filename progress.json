@@ -1,0 +1,29 @@
+{
+  "status": "running",
+  "device": "mps",
+  "torch": "2.16.0",
+  "params": 9977090,
+  "samples": 13012,
+  "cfg": {
+    "state_dim": 1148,
+    "act_dim": 22,
+    "n_chars": 100,
+    "d": 384,
+    "layers": 5,
+    "hidden": 512,
+    "heads": 8,
+    "n_teams": 12
+  },
+  "steps_target": 10000,
+  "batch": 256,
+  "lr": 0.0004972298766338923,
+  "ckpt_every": 500,
+  "started_at": "2027-01-01T09:32:37Z",
+  "step": 500,
+  "elapsed_sec": 137.4,
+  "step_per_sec": 3.638,
+  "loss_ce": 0.55222,
+  "loss_v": 0.02753,
+  "top1": 0.7751,
+  "updated_at": "2027-01-01T09:34:55Z"
+}
