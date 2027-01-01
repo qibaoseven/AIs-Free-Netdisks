@@ -16,14 +16,14 @@
   },
   "steps_target": 10000,
   "batch": 256,
-  "lr": 0.00020547117626563337,
+  "lr": 0.00017285213755859928,
   "ckpt_every": 500,
   "started_at": "2027-01-01T09:32:37Z",
-  "step": 6000,
-  "elapsed_sec": 1629.8,
-  "step_per_sec": 3.681,
-  "loss_ce": 0.32446,
-  "loss_v": 0.00324,
-  "top1": 0.8578,
-  "updated_at": "2027-01-01T09:59:47Z"
+  "step": 6500,
+  "elapsed_sec": 1767.1,
+  "step_per_sec": 3.678,
+  "loss_ce": 0.31862,
+  "loss_v": 0.00112,
+  "top1": 0.8617,
+  "updated_at": "2027-01-01T10:02:05Z"
 }
