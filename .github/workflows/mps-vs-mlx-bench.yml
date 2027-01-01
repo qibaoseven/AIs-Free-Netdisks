@@ -1,0 +1,55 @@
+name: MPS vs MLX Bench (macOS 15)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/trigger-mps-vs-mlx.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mps-vs-mlx-bench
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System info
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string || true
+          sysctl -n hw.ncpu || true
+
+      - name: Create venv and install numpy + torch + mlx
+        run: |
+          set -e
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet numpy torch mlx
+          python -c "import numpy, torch, mlx.core as mx; print('numpy', numpy.__version__, 'torch', torch.__version__, 'mlx', mx.__version__ if hasattr(mx,'__version__') else '?')"
+
+      - name: Run bench
+        shell: bash
+        run: |
+          set -e
+          source "$RUNNER_TEMP/venv/bin/activate"
+          mkdir -p ci-out
+          python ci/mps-vs-mlx/bench.py 2>&1 | tee ci-out/mps-vs-mlx-report.txt
+
+      - name: Publish result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "done $(date -u +%FT%TZ)" >> ci-out/mps-vs-mlx-report.txt || true
+          bash ci/push-result.sh ci-output-mps-mlx ci-out
+        env:
+          GH_TOKEN: ${{ github.token }}
