@@ -275,24 +275,45 @@ class SelfPlayTrainer:
         acc = float((scores.argmax(dim=1) == 0).float().mean().detach())
         return loss, float(loss_ce.detach()), acc
 
+    def _mps_free(self):
+        if self.device == "mps":
+            try:
+                torch.mps.synchronize()
+                torch.mps.empty_cache()
+            except Exception:  # noqa: BLE001
+                pass
+
     def update(self, records: list[dict]) -> dict:
+        """分块（--update-chunk 条/块）做梯度累积：每块独立 pad 到自己的 Kmax，
+        避免 4 人局 K 很大（可达 300）× 一大批决策时 MPS 显存爆掉。"""
         self.model.train()
-        batch = build_rl_batch(records, self.device)
-        loss, pi_l, v_l, ent = self._rl_loss(batch)
-        total = loss
-        ce = acc = None
+        chunk = max(1, int(self.args.update_chunk))
+        chunks = [records[i:i + chunk] for i in range(0, len(records), chunk)]
+        n_total = len(records)
+        self.opt.zero_grad(set_to_none=True)
+        acc = {"loss": 0.0, "pi": 0.0, "v": 0.0, "ent": 0.0}
+        for sub in chunks:
+            batch = build_rl_batch(sub, self.device)
+            loss, pi_l, v_l, ent = self._rl_loss(batch)
+            w = len(sub) / n_total
+            (loss * w).backward()
+            acc["loss"] += float(loss.detach()) * w
+            acc["pi"] += pi_l * w
+            acc["v"] += v_l * w
+            acc["ent"] += ent * w
+            del batch, loss
+        ce = bacc = None
         if self.bc is not None and self.args.bc_coef > 0:
             idx = torch.randint(0, self.bc_n, (min(self.args.bc_batch, self.bc_n),), generator=self.gen).to(self.device)
-            l_bc, ce, acc = self._bc_loss(idx)
-            total = total + self.args.bc_coef * l_bc
-        self.opt.zero_grad(set_to_none=True)
-        total.backward()
+            l_bc, ce, bacc = self._bc_loss(idx)
+            (self.args.bc_coef * l_bc).backward()
+            acc["loss"] += float(l_bc.detach()) * self.args.bc_coef
+            del l_bc
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.args.grad_clip)
         self.opt.step()
-        if self.device == "mps":
-            torch.mps.synchronize()
-        return {"loss": float(total.detach()), "pi": pi_l, "v": v_l, "ent": ent, "bc_ce": ce, "bc_acc": acc,
-                "n": len(records)}
+        self._mps_free()
+        return {"loss": acc["loss"], "pi": acc["pi"], "v": acc["v"], "ent": acc["ent"],
+                "bc_ce": ce, "bc_acc": bacc, "n": n_total}
 
     # ---------------- 评估：贪心 1v1 打基准 ----------------
     def evaluate(self, seed0: int, games_per_opp: int) -> dict:
@@ -317,6 +338,7 @@ class SelfPlayTrainer:
             res[opp] = wins / max(1, games_per_opp)
         res["score"] = float(np.mean([res[o] for o in self.args.eval_opponents])) if self.args.eval_opponents else 0.0
         self.model.train(was_training)
+        self._mps_free()
         return res
 
     def save(self, path: Path, meta: dict) -> None:
@@ -346,6 +368,7 @@ def main(argv=None) -> int:
     ap.add_argument("--bc-coef", type=float, default=0.2, help="BC 锚定损失系数（0=关闭）")
     ap.add_argument("--bc-batch", type=int, default=128)
     ap.add_argument("--update-every", type=int, default=1, help="每 N 局更新一次")
+    ap.add_argument("--update-chunk", type=int, default=32, help="每次更新分块大小（控显存）")
     ap.add_argument("--replay-games", type=int, default=40)
     ap.add_argument("--replay-sample", type=int, default=128, help="每次更新从旧局再抽多少条决策")
     ap.add_argument("--eval-opponents", default="strong,greedy")
