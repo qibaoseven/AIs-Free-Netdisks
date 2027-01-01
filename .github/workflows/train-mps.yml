@@ -1,0 +1,67 @@
+name: Train MPS (macOS 15)
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: '训练步数'
+        default: '10000'
+      ckpt_every:
+        description: '每多少步存 ckpt 并上传'
+        default: '500'
+  push:
+    paths:
+      - 'ci/trigger-train-mps.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: train-mps
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: System info
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string || true
+          sysctl -n hw.ncpu || true
+          sysctl -n hw.memsize || true
+
+      - name: Create venv and install numpy + torch
+        run: |
+          set -e
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet numpy torch
+          python -c "import numpy, torch; print('numpy', numpy.__version__, 'torch', torch.__version__, 'mps_built', torch.backends.mps.is_built(), 'mps_available', torch.backends.mps.is_available())"
+
+      - name: Train on MPS
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/venv/bin/activate"
+          STEPS="${{ github.event.inputs.steps || '10000' }}"
+          EVERY="${{ github.event.inputs.ckpt_every || '500' }}"
+          python ci/train-mps/train_mps.py \
+            --out "$RUNNER_TEMP/train-out" \
+            --steps "$STEPS" \
+            --batch 256 \
+            --lr 5e-4 \
+            --d 384 --layers 5 --hidden 512 --heads 8 --n-teams 12 \
+            --ckpt-every "$EVERY" \
+            --log-every 50 \
+            --upload-branch ci-output-train

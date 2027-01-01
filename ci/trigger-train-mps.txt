@@ -1,0 +1,1 @@
+2027-01-01T09:31:08Z train mps run (d=384, 10000 steps, ckpt every 500)
