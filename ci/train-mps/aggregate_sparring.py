@@ -31,12 +31,21 @@ def main() -> int:
         rounds = [r["rounds"] for r in rs]
         turns = [r["turns"] for r in rs]
         wipes = [r for r in rs if r["wipe_one_turn"]]
+        wipes_strict = [r for r in rs if r.get("wipe_strict")]
+        ab_hist: dict[str, int] = {}
+        for r in rs:
+            if r.get("wipe_one_turn") and r.get("wipe_alive_before") is not None:
+                k = str(r["wipe_alive_before"])
+                ab_hist[k] = ab_hist.get(k, 0) + 1
         timeouts = [r for r in rs if r["timeout"]]
         hist: dict[int, int] = {}
         for x in rounds:
             hist[x] = hist.get(x, 0) + 1
         lines.append(f"===== {p} 人局：{n} 局（超时/未分胜负 {len(timeouts)} 局） =====")
-        lines.append(f"  一回合全秒（某队在自己一次行动内清场）: {len(wipes)} 局 ({len(wipes)/n*100:.2f}%)")
+        ah = dict(sorted(ab_hist.items(), key=lambda kv: int(kv[0])))
+        lines.append(f"  [旧/宽松口径] 收尾击杀也算: {len(wipes)} 局 ({len(wipes)/n*100:.2f}%)  | 该回合开始时存活队数分布: {ah}")
+        lines.append(f"  [严格口径·真·一回合全秒] 回合开始 >=3 队存活、单次行动全部清场: "
+                     f"{len(wipes_strict)} 局 ({len(wipes_strict)/n*100:.2f}%)")
         lines.append(f"  结束轮次: 平均 {statistics.mean(rounds):.2f}  中位 {statistics.median(rounds):g}  最大 {max(rounds)}"
                      f" | 总行动数: 平均 {statistics.mean(turns):.1f}  中位 {statistics.median(turns):g}  最大 {max(turns)}"
                      f" | 单局平均耗时 {statistics.mean([r['seconds'] for r in rs]):.1f}s")
@@ -49,6 +58,8 @@ def main() -> int:
         summary[str(p)] = {
             "games": n, "timeouts": len(timeouts),
             "wipe_one_turn": len(wipes), "wipe_rate": round(len(wipes) / n * 100, 2),
+            "wipe_strict": len(wipes_strict), "wipe_strict_rate": round(len(wipes_strict) / n * 100, 2),
+            "wipe_alive_before_hist": ah,
             "rounds_mean": round(statistics.mean(rounds), 2), "rounds_median": statistics.median(rounds),
             "rounds_max": max(rounds), "turns_mean": round(statistics.mean(turns), 1),
             "turns_median": statistics.median(turns),

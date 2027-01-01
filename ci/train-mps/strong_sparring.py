@@ -49,6 +49,7 @@ def play_one(args):
             g.controllers[tid] = ag
         turns = 0
         wipe_one_turn = False
+        wipe_alive_before = None
         while not g.game_over and turns < max_turns:
             team, is_extra = g._next_actor()
             if not team.alive:
@@ -60,9 +61,17 @@ def play_one(args):
             if (not is_extra and g.game_over and alive_before > 1 and alive_after == 1
                     and g.winner is not None and g.winner.tid == team.tid):
                 wipe_one_turn = True
+                wipe_alive_before = alive_before
         rounds = max((t.turn_index for t in g.teams), default=0)
+        # 口径说明：
+        #   wipe_one_turn  = 旧/宽松口径：获胜方在自己的一次普通行动里打死最后的对手、结束比赛
+        #                    （只剩 2 队时也成立 → 几乎所有非超时局都算，不能代表“一回合全秒”）
+        #   wipe_strict    = 严格口径：回合开始时场上还有 >=3 支存活队伍，该队一次行动把其他队全部清掉
+        wipe_strict = bool(wipe_one_turn and (wipe_alive_before or 0) >= 3)
         return {"players": players, "rounds": rounds, "turns": turns,
                 "wipe_one_turn": bool(wipe_one_turn),
+                "wipe_alive_before": wipe_alive_before,
+                "wipe_strict": wipe_strict,
                 "winner_tid": None if g.winner is None else g.winner.tid,
                 "timeout": not g.game_over, "seconds": round(time.time() - t0, 2)}
     except Exception as e:  # noqa: BLE001
@@ -113,13 +122,22 @@ def main() -> int:
         rounds_list = [r["rounds"] for r in rs]
         turns_list = [r["turns"] for r in rs]
         wipes = sum(1 for r in rs if r["wipe_one_turn"])
+        wipes_strict = sum(1 for r in rs if r.get("wipe_strict"))
+        ab_hist: dict[str, int] = {}
+        for r in rs:
+            if r.get("wipe_one_turn") and r.get("wipe_alive_before") is not None:
+                k = str(r["wipe_alive_before"])
+                ab_hist[k] = ab_hist.get(k, 0) + 1
         timeouts = sum(1 for r in rs if r["timeout"])
         hist: dict[int, int] = {}
         for rd in rounds_list:
             hist[rd] = hist.get(rd, 0) + 1
         lines.append("")
         lines.append(f"===== {players} 人局：{total} 局（错误 {len(errs)}，超时平局 {timeouts}） =====")
-        lines.append(f"  一回合全秒（某队单次行动清场）: {wipes} 局 ({wipes/total*100:.2f}%)" if total else "  无有效对局")
+        lines.append(f"  [旧/宽松口径] 收尾击杀也算: {wipes} 局 ({wipes/total*100:.2f}%)  "
+                     f"| 该回合开始时的存活队数分布: {dict(sorted(ab_hist.items(), key=lambda kv: int(kv[0])))}")
+        lines.append(f"  [严格口径·真·一回合全秒] 回合开始 >=3 队存活、单次行动全部清场: "
+                     f"{wipes_strict} 局 ({wipes_strict/total*100:.2f}%)" if total else "  无有效对局")
         if total:
             lines.append(f"  轮次: 平均 {statistics.mean(rounds_list):.2f}  中位 {statistics.median(rounds_list)}  "
                          f"最大 {max(rounds_list)} | 总行动数: 平均 {statistics.mean(turns_list):.1f}  "
@@ -136,6 +154,9 @@ def main() -> int:
         summary[str(players)] = {
             "games": total, "errors": len(errs), "timeouts": timeouts,
             "wipe_one_turn": wipes, "wipe_rate": round(wipes / total * 100, 2) if total else 0,
+            "wipe_strict": wipes_strict,
+            "wipe_strict_rate": round(wipes_strict / total * 100, 2) if total else 0,
+            "wipe_alive_before_hist": ab_hist,
             "rounds_mean": round(statistics.mean(rounds_list), 2) if total else None,
             "rounds_median": statistics.median(rounds_list) if total else None,
             "rounds_max": max(rounds_list) if total else None,
