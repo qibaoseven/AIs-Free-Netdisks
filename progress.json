@@ -21,17 +21,17 @@
   "bc_coef": 0.2,
   "ckpt_every": 150,
   "started_at": "2027-01-01T16:03:23Z",
-  "games": 750,
+  "games": 900,
   "decisions": 70050,
   "timeouts": 13,
-  "elapsed_sec": 2242.3,
+  "elapsed_sec": 2776.7,
   "games_per_min": 20.07,
   "selfplay_winrate": 1.0,
   "loss": 0.1973,
   "eval": {
-    "strong": 0.25,
-    "greedy": 0.25,
-    "score": 0.25
+    "strong": 0.0,
+    "greedy": 0.0,
+    "score": 0.0
   },
   "best_strong": 0.75,
   "updated_at": "2027-01-01T16:40:45Z"
