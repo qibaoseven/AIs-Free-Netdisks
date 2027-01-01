@@ -1,0 +1,37 @@
+{
+  "status": "running",
+  "device": "mps",
+  "torch": "2.16.0",
+  "params": 9977090,
+  "cfg": {
+    "state_dim": 1148,
+    "act_dim": 22,
+    "n_chars": 100,
+    "d": 384,
+    "layers": 5,
+    "hidden": 512,
+    "heads": 8,
+    "n_teams": 12
+  },
+  "init": "/Users/runner/work/_temp/init/ckpt_step_010000.pt",
+  "minutes_budget": 75.0,
+  "teams": "2-4",
+  "self_prob": 1.0,
+  "lr": 0.0001,
+  "bc_coef": 0.2,
+  "ckpt_every": 150,
+  "started_at": "2027-01-01T16:03:23Z",
+  "games": 150,
+  "decisions": 0,
+  "timeouts": 0,
+  "elapsed_sec": 531.4,
+  "games_per_min": 0.0,
+  "selfplay_winrate": null,
+  "loss": null,
+  "eval": {
+    "strong": 0.5,
+    "greedy": 0.0,
+    "score": 0.25
+  },
+  "best_strong": null
+}
