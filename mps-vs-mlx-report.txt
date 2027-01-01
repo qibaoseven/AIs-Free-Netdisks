@@ -1,0 +1,15 @@
+numpy 2.6.0  B=256 K=8 steps=30 warmup=3
+/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci/mps-vs-mlx/bench.py:73: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:821.)
+  print(f"[torch/{dev}] params={n_params} steps={STEPS} sec={dt:.3f} step/s={STEPS / dt:.2f} loss={float(loss):.4f}", flush=True)
+[torch/cpu] params=4793858 steps=30 sec=26.322 step/s=1.14 loss=0.0107
+[torch/mps] params=4793858 steps=30 sec=3.274 step/s=9.16 loss=0.0107
+[mlx/gpu] device=Device(gpu, 0) params=4793858 steps=30 sec=4.157 step/s=7.22 loss=0.0290
+[mlx/cpu] device=Device(cpu, 0) params=4793858 steps=30 sec=25.167 step/s=1.19 loss=0.0290
+---- summary (step/s) ----
+torch/cpu        1.14
+torch/mps        9.16
+mlx/gpu          7.22
+mlx/cpu          1.19
+mlx/gpu vs torch/mps: 0.79x
+done 2027-01-01T09:28:25Z
