@@ -28,14 +28,14 @@
   "games": 2495,
   "decisions": 41347,
   "timeouts": 0,
-  "elapsed_sec": 2405.4,
+  "elapsed_sec": 2418.7,
   "games_per_min": 62.24,
   "steps_per_min": 249.44,
   "selfplay_winrate": 1.0,
   "loss": 2.5947,
   "eval": {
-    "strong": 0.0,
-    "greedy": 1.0,
+    "strong": 0.25,
+    "greedy": 0.75,
     "score": 0.5
   },
   "best_score": 0.75,
