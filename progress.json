@@ -1,0 +1,43 @@
+{
+  "status": "running",
+  "device": "mps",
+  "torch": "2.16.0",
+  "params": 8024706,
+  "cfg": {
+    "state_dim": 1232,
+    "act_dim": 22,
+    "n_chars": 100,
+    "d": 384,
+    "layers": 4,
+    "hidden": 384,
+    "heads": 8,
+    "n_teams": 12
+  },
+  "init": "fresh",
+  "blind": true,
+  "steps_target": 10000,
+  "steps": 5000,
+  "batch": 64,
+  "minutes_budget": null,
+  "teams": "2-4",
+  "self_prob": 1.0,
+  "lr": 0.0003,
+  "bc_coef": 0.0,
+  "ckpt_every": 500,
+  "started_at": "2027-01-02T09:57:26Z",
+  "games": 2497,
+  "decisions": 40377,
+  "timeouts": 0,
+  "elapsed_sec": 2375.5,
+  "games_per_min": 63.07,
+  "steps_per_min": 126.29,
+  "selfplay_winrate": 1.0,
+  "loss": -749120.9655,
+  "eval": {
+    "strong": 0.25,
+    "greedy": 1.0,
+    "score": 0.625
+  },
+  "best_score": 1.0,
+  "updated_at": "2027-01-02T10:37:01Z"
+}

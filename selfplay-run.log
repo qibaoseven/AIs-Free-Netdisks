@@ -1,0 +1,100 @@
+[自博弈] torch 2.16.0  device=mps  mps_available=True
+[模型] ActionScorerV2 {'state_dim': 1232, 'act_dim': 22, 'n_chars': 100, 'd': 384, 'layers': 4, 'hidden': 384, 'heads': 8, 'n_teams': 12}  参数 8,024,706  init=fresh
+[设置] 步数目标 10000 步  batch=64  保险时间上限=不限min  人数 2-4  self_prob=1.0  eps=0.05  temp=1.0  lr=0.0003  bc_coef=0.0  bc样本=0  ckpt_every=500步  公平盲模式=ON
+[upload] 新建孤儿分支 ci-output-selfplay-v2
+[step 100/10000] 64.1 步/min  已打 52 局  决策/局≈22.3  超时=0  loss=0.16233434513552522  已用 1.6min
+[step 200/10000] 85.0 步/min  已打 102 局  决策/局≈19.1  超时=0  loss=-0.7487596791212223  已用 2.4min
+[step 300/10000] 93.1 步/min  已打 152 局  决策/局≈18.1  超时=0  loss=-3.0904939687307005  已用 3.2min
+[step 400/10000] 98.8 步/min  已打 202 局  决策/局≈17.5  超时=0  loss=-6.354861205619178  已用 4.0min
+[step 500/10000] 101.4 步/min  已打 252 局  决策/局≈16.9  超时=0  loss=-5.899079351778434  已用 4.9min
+[ckpt] 500/10000 步 → ckpt_step_000500.pt（16.1 MB, fp16）  101.41 步/min  已用 296s  loss=-5.8991 
+[upload] 推送成功（selfplay: 500/10000 steps  loss=-5.8991  eval=None  101.41 steps/min）
+[step 600/10000] 105.9 步/min  已打 301 局  决策/局≈16.8  超时=0  loss=7.476641721725378  已用 5.7min
+[step 700/10000] 108.2 步/min  已打 351 局  决策/局≈16.9  超时=0  loss=1.0098905068961814  已用 6.5min
+[step 800/10000] 113.0 步/min  已打 401 局  决策/局≈16.6  超时=0  loss=0.27887020744136404  已用 7.1min
+[step 900/10000] 117.5 步/min  已打 451 局  决策/局≈16.4  超时=0  loss=0.6117371179974449  已用 7.7min
+[step 1000/10000] 122.5 步/min  已打 501 局  决策/局≈16.0  超时=0  loss=-34.90784041946586  已用 8.2min
+[eval] 1000 步后（8.3min）  strong=0% greedy=75%  score=0.375  loss=-34.90784041946586
+[upload] 推送成功（selfplay: eval@1000 steps  strong=0% greedy=75%）
+[ckpt] 1000/10000 步 → ckpt_step_001000.pt（16.1 MB, fp16）  119.36 步/min  已用 503s  loss=-34.9078 
+[upload] 推送成功（selfplay: 1000/10000 steps  loss=-34.9078  eval={'strong': 0.0, 'greedy': 0.75, 'score': 0.375}  119.36 steps/min）
+[step 1100/10000] 120.2 步/min  已打 551 局  决策/局≈15.7  超时=0  loss=-29.574990301600046  已用 9.1min
+[step 1200/10000] 122.5 步/min  已打 601 局  决策/局≈15.9  超时=0  loss=-80.53663077417609  已用 9.8min
+[step 1300/10000] 126.3 步/min  已打 651 局  决策/局≈15.7  超时=0  loss=-195.17656060715092  已用 10.3min
+[step 1400/10000] 128.8 步/min  已打 701 局  决策/局≈15.6  超时=0  loss=137.79059108782252  已用 10.9min
+[step 1500/10000] 131.3 步/min  已打 751 局  决策/局≈15.5  超时=0  loss=-124.64856803015239  已用 11.4min
+[ckpt] 1500/10000 步 → ckpt_step_001500.pt（16.1 MB, fp16）  131.27 步/min  已用 686s  loss=-124.6486 
+[upload] 推送成功（selfplay: 1500/10000 steps  loss=-124.6486  eval={'strong': 0.0, 'greedy': 0.75, 'score': 0.375}  131.27 steps/min）
+[step 1600/10000] 132.4 步/min  已打 801 局  决策/局≈15.5  超时=0  loss=-748.6682472896684  已用 12.1min
+[step 1700/10000] 134.4 步/min  已打 851 局  决策/局≈15.6  超时=0  loss=-154.28167569150648  已用 12.7min
+[step 1800/10000] 136.0 步/min  已打 901 局  决策/局≈15.7  超时=0  loss=-331.0993449396096  已用 13.2min
+[step 1900/10000] 137.5 步/min  已打 951 局  决策/局≈15.7  超时=0  loss=-1041.8358401041594  已用 13.8min
+[step 2000/10000] 138.2 步/min  已打 1001 局  决策/局≈15.6  超时=0  loss=-2324.042759206193  已用 14.5min
+[eval] 2000 步后（14.6min）  strong=100% greedy=100%  score=1.000  loss=-2324.042759206193
+[upload] 推送成功（selfplay: eval@2000 steps  strong=100% greedy=100%）
+[ckpt] 2000/10000 步 → ckpt_step_002000.pt（16.1 MB, fp16）  136.05 步/min  已用 882s  loss=-2324.0428 
+[upload] 推送成功（selfplay: 2000/10000 steps  loss=-2324.0428  eval={'strong': 1.0, 'greedy': 1.0, 'score': 1.0}  136.05 steps/min）
+[step 2100/10000] 136.2 步/min  已打 1051 局  决策/局≈15.7  超时=0  loss=-2381.184637596009  已用 15.4min
+[step 2200/10000] 137.1 步/min  已打 1101 局  决策/局≈15.7  超时=0  loss=-1011.7428356593159  已用 16.0min
+[step 2300/10000] 137.4 步/min  已打 1151 局  决策/局≈15.8  超时=0  loss=4123.51316808692  已用 16.7min
+[step 2400/10000] 138.3 步/min  已打 1201 局  决策/局≈15.7  超时=0  loss=-3967.810867033469  已用 17.4min
+[step 2500/10000] 139.9 步/min  已打 1251 局  决策/局≈15.8  超时=0  loss=-1730.0898356622668  已用 17.9min
+[ckpt] 2500/10000 步 → ckpt_step_002500.pt（16.1 MB, fp16）  139.88 步/min  已用 1072s  loss=-1730.0898 
+[upload] 推送成功（selfplay: 2500/10000 steps  loss=-1730.0898  eval={'strong': 1.0, 'greedy': 1.0, 'score': 1.0}  139.88 steps/min）
+[step 2600/10000] 139.9 步/min  已打 1301 局  决策/局≈15.8  超时=0  loss=-13925.901956488427  已用 18.6min
+[step 2700/10000] 139.8 步/min  已打 1351 局  决策/局≈15.9  超时=0  loss=-15007.15615896914  已用 19.3min
+[step 2800/10000] 140.9 步/min  已打 1401 局  决策/局≈15.9  超时=0  loss=-34273.167069224226  已用 19.9min
+[step 2900/10000] 139.9 步/min  已打 1450 局  决策/局≈16.0  超时=0  loss=-59381.51708630545  已用 20.7min
+[step 3000/10000] 139.1 步/min  已打 1500 局  决策/局≈16.0  超时=0  loss=-69763.0433536431  已用 21.6min
+[eval] 3000 步后（22.1min）  strong=50% greedy=75%  score=0.625  loss=-69763.0433536431
+[upload] 推送成功（selfplay: eval@3000 steps  strong=50% greedy=75%）
+[ckpt] 3000/10000 步 → ckpt_step_003000.pt（16.1 MB, fp16）  135.78 步/min  已用 1326s  loss=-69763.0434 
+[upload] 推送成功（selfplay: 3000/10000 steps  loss=-69763.0434  eval={'strong': 0.5, 'greedy': 0.75, 'score': 0.625}  135.78 steps/min）
+[step 3100/10000] 135.3 步/min  已打 1550 局  决策/局≈16.0  超时=0  loss=-67257.49389015319  已用 22.9min
+[step 3200/10000] 135.6 步/min  已打 1600 局  决策/局≈15.9  超时=0  loss=-410.491326443695  已用 23.6min
+[step 3300/10000] 135.3 步/min  已打 1650 局  决策/局≈16.0  超时=0  loss=-19524.93648027794  已用 24.4min
+[step 3400/10000] 136.0 步/min  已打 1700 局  决策/局≈16.0  超时=0  loss=23452.184489993826  已用 25.0min
+[step 3500/10000] 136.4 步/min  已打 1750 局  决策/局≈16.0  超时=0  loss=-4176.027793861489  已用 25.7min
+[ckpt] 3500/10000 步 → ckpt_step_003500.pt（16.1 MB, fp16）  136.43 步/min  已用 1539s  loss=-4176.0278 
+[upload] 推送成功（selfplay: 3500/10000 steps  loss=-4176.0278  eval={'strong': 0.5, 'greedy': 0.75, 'score': 0.625}  136.43 steps/min）
+[step 3600/10000] 136.2 步/min  已打 1800 局  决策/局≈15.9  超时=0  loss=-85143.79586228552  已用 26.4min
+[step 3700/10000] 136.5 步/min  已打 1849 局  决策/局≈16.1  超时=0  loss=-186134.014305847  已用 27.1min
+[step 3800/10000] 137.0 步/min  已打 1899 局  决策/局≈16.0  超时=0  loss=-166701.90469024878  已用 27.7min
+[step 3900/10000] 136.7 步/min  已打 1949 局  决策/局≈16.0  超时=0  loss=-865913.9060665389  已用 28.5min
+[step 4000/10000] 136.1 步/min  已打 1999 局  决策/局≈16.1  超时=0  loss=-227720.78190250244  已用 29.4min
+[eval] 4000 步后（29.6min）  strong=0% greedy=75%  score=0.375  loss=-227720.78190250244
+[upload] 推送成功（selfplay: eval@4000 steps  strong=0% greedy=75%）
+[ckpt] 4000/10000 步 → ckpt_step_004000.pt（16.1 MB, fp16）  135.1 步/min  已用 1776s  loss=-227720.7819 
+[upload] 推送成功（selfplay: 4000/10000 steps  loss=-227720.7819  eval={'strong': 0.0, 'greedy': 0.75, 'score': 0.375}  135.1 steps/min）
+[step 4100/10000] 133.5 步/min  已打 2049 局  决策/局≈16.1  超时=0  loss=-162983.72499706864  已用 30.7min
+[step 4200/10000] 132.0 步/min  已打 2098 局  决策/局≈16.2  超时=0  loss=-332174.53077903006  已用 31.8min
+[step 4300/10000] 131.7 步/min  已打 2148 局  决策/局≈16.1  超时=0  loss=-218672.76438316779  已用 32.7min
+[step 4400/10000] 131.5 步/min  已打 2198 局  决策/局≈16.1  超时=0  loss=-422544.2361811161  已用 33.4min
+[step 4500/10000] 130.9 步/min  已打 2247 局  决策/局≈16.2  超时=0  loss=-437695.3251890074  已用 34.4min
+[ckpt] 4500/10000 步 → ckpt_step_004500.pt（16.1 MB, fp16）  130.91 步/min  已用 2063s  loss=-437695.3252 
+[upload] 推送成功（selfplay: 4500/10000 steps  loss=-437695.3252  eval={'strong': 0.0, 'greedy': 0.75, 'score': 0.375}  130.91 steps/min）
+[step 4600/10000] 130.9 步/min  已打 2297 局  决策/局≈16.2  超时=0  loss=112451.60834930874  已用 35.1min
+[step 4700/10000] 130.7 步/min  已打 2347 局  决策/局≈16.2  超时=0  loss=-247984.5217137701  已用 36.0min
+[step 4800/10000] 130.6 步/min  已打 2397 局  决策/局≈16.2  超时=0  loss=-874211.8968300665  已用 36.8min
+[step 4900/10000] 128.4 步/min  已打 2447 局  决策/局≈16.2  超时=0  loss=-757113.8880476153  已用 38.2min
+[step 5000/10000] 127.1 步/min  已打 2497 局  决策/局≈16.2  超时=0  loss=-749120.9655333374  已用 39.3min
+[eval] 5000 步后（39.5min）  strong=25% greedy=100%  score=0.625  loss=-749120.9655333374
+[upload] 推送成功（selfplay: eval@5000 steps  strong=25% greedy=100%）
+[ckpt] 5000/10000 步 → ckpt_step_005000.pt（16.1 MB, fp16）  126.29 步/min  已用 2376s  loss=-749120.9655 
+[upload] 推送成功（selfplay: 5000/10000 steps  loss=-749120.9655  eval={'strong': 0.25, 'greedy': 1.0, 'score': 0.625}  126.29 steps/min）
+[step 5100/10000] 123.8 步/min  已打 2546 局  决策/局≈16.2  超时=0  loss=-2229824.499728294  已用 41.2min
+[step 5200/10000] 122.6 步/min  已打 2596 局  决策/局≈16.2  超时=0  loss=-446770.2230868168  已用 42.4min
+[step 5300/10000] 121.6 步/min  已打 2646 局  决策/局≈16.2  超时=0  loss=627138.4874466851  已用 43.6min
+Traceback (most recent call last):
+  File "/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci/train-mps/selfplay_mps.py", line 557, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci/train-mps/selfplay_mps.py", line 520, in main
+    st = trainer.update(batch_recs[off:off + args.batch])
+  File "/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci/train-mps/selfplay_mps.py", line 295, in update
+    loss, pi_l, v_l, ent = self._rl_loss(batch)
+                           ~~~~~~~~~~~~~^^^^^^^
+  File "/Users/runner/work/AIs-Free-Netdisks/AIs-Free-Netdisks/ci/train-mps/selfplay_mps.py", line 251, in _rl_loss
+    return loss, float(pi_loss.detach()), float(v_loss.detach()), float(ent.detach())
+                 ~~~~~^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: MPS command buffer execution failed: Caused GPU Hang Error (00000003:kIOGPUCommandBufferCallbackErrorHang). This error may have been asynchronously reported, so the stack trace below might be incorrect.
