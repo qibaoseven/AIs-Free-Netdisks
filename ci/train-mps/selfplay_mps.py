@@ -479,8 +479,9 @@ def main(argv=None) -> int:
     cpu_n = os.cpu_count() or 2
 
     # 只要双卡可用，默认就启用「GPU0 集中批量采样 + GPU1 训练」流水线，不再需要手动开 workers
+    # 4 vCPU 的 Kaggle 上留 1 核给训练主进程 + 推理服务，采样 worker 用 cpu_n-1 个（3 个），避免 2*cpu_n 过度订阅。
     if args.workers < 0:
-        args.workers = max(2, min(12, 2 * cpu_n)) if (has_cuda and n_gpu >= 2) else 0
+        args.workers = max(1, min(12, cpu_n - 1)) if (has_cuda and n_gpu >= 2) else 0
 
     if args.device == "auto":
         device = "cuda" if has_cuda else ("mps" if has_mps else "cpu")
@@ -754,24 +755,17 @@ def main(argv=None) -> int:
         if procs or server_proc is not None:
             if stop_ev is not None:
                 stop_ev.set()
-            for proc in procs:
-                proc.join(timeout=20)
+            # 收尾要快：采样 worker 可能在跑一整局（不会立刻看 stop_ev），
+            # 直接 terminate，别再逐个 join 20s 让整个进程空转一分钟。
             for proc in procs:
                 if proc.is_alive():
                     proc.terminate()
-            # worker 都退出后再告诉采样卡推理服务收尾，避免还有等待回复的 worker 挂死
-            if req_q is not None:
-                try:
-                    req_q.put(None, timeout=3.0)
-                except Exception:  # noqa: BLE001
-                    try:
-                        req_q.put_nowait(None)
-                    except Exception:  # noqa: BLE001
-                        pass
+            for proc in procs:
+                proc.join(timeout=3)
             if server_proc is not None:
-                server_proc.join(timeout=10)
                 if server_proc.is_alive():
                     server_proc.terminate()
+                server_proc.join(timeout=3)
 
     # ---- 收尾 ----
     el = time.time() - t0
