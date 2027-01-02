@@ -1,1 +1,1 @@
-selfplay 10000 steps from-scratch blind 2027-01-02T09:46:23Z
+selfplay resume from step 5000 -> 10000, lr 1e-4, numeric guards 2027-01-02T11:19:05Z
