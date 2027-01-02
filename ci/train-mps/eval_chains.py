@@ -33,7 +33,7 @@ def build_pairs(ckpt_dir: Path, baselines: str):
     names = [x.strip() for x in baselines.split(",") if x.strip()]
     if "strong" not in names:
         names.append("strong")
-    ckpt = {s: ckpt_dir / f"ckpt_step_{s:05d}.pt" for s in STEPS}
+    ckpt = {s: ckpt_dir / f"ckpt_step_{s:06d}.pt" for s in STEPS}
     missing = [str(p) for p in ckpt.values() if not p.exists()]
     if missing:
         raise FileNotFoundError("missing checkpoints: " + ", ".join(missing[:3]))
