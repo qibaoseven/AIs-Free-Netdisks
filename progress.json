@@ -16,7 +16,7 @@
   "init": "fresh",
   "blind": true,
   "steps_target": 10000,
-  "steps": 3000,
+  "steps": 3500,
   "batch": 64,
   "minutes_budget": null,
   "teams": "2-4",
@@ -25,19 +25,19 @@
   "bc_coef": 0.0,
   "ckpt_every": 500,
   "started_at": "2027-01-02T09:57:26Z",
-  "games": 1500,
-  "decisions": 24040,
+  "games": 1750,
+  "decisions": 27915,
   "timeouts": 0,
-  "elapsed_sec": 1325.7,
-  "games_per_min": 67.89,
-  "steps_per_min": 135.78,
+  "elapsed_sec": 1539.3,
+  "games_per_min": 68.21,
+  "steps_per_min": 136.43,
   "selfplay_winrate": 1.0,
-  "loss": -69763.0434,
+  "loss": -4176.0278,
   "eval": {
     "strong": 0.5,
     "greedy": 0.75,
     "score": 0.625
   },
   "best_score": 1.0,
-  "updated_at": "2027-01-02T10:19:31Z"
+  "updated_at": "2027-01-02T10:23:05Z"
 }
