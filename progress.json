@@ -26,18 +26,18 @@
   "ckpt_every": 500,
   "started_at": "2027-01-02T09:57:26Z",
   "games": 501,
-  "decisions": 4258,
+  "decisions": 8033,
   "timeouts": 0,
-  "elapsed_sec": 498.9,
-  "games_per_min": 51.11,
-  "steps_per_min": 101.41,
+  "elapsed_sec": 502.7,
+  "games_per_min": 59.8,
+  "steps_per_min": 119.36,
   "selfplay_winrate": 1.0,
-  "loss": -5.8991,
+  "loss": -34.9078,
   "eval": {
     "strong": 0.0,
     "greedy": 0.75,
     "score": 0.375
   },
   "best_score": 0.375,
-  "updated_at": "2027-01-02T10:02:22Z"
+  "updated_at": "2027-01-02T10:05:48Z"
 }
