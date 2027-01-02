@@ -284,6 +284,12 @@ class SelfPlayTrainer:
                 torch.mps.empty_cache()
             except Exception:  # noqa: BLE001
                 pass
+        elif self.device == "cuda":
+            try:
+                torch.cuda.synchronize()
+                torch.cuda.empty_cache()
+            except Exception:  # noqa: BLE001
+                pass
 
     def update(self, records: list[dict]) -> dict:
         """分块（--update-chunk 条/块）做梯度累积：每块独立 pad 到自己的 Kmax，
@@ -393,7 +399,7 @@ def main(argv=None) -> int:
     ap.add_argument("--heads", type=int, default=8)
     ap.add_argument("--n-teams", type=int, default=12)
     ap.add_argument("--upload-branch", default="")
-    ap.add_argument("--device", default="auto", choices=["auto", "mps", "cpu"])
+    ap.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
     ap.add_argument("--seed", type=int, default=2027)
     args = ap.parse_args(argv)
 
@@ -404,13 +410,17 @@ def main(argv=None) -> int:
     out = Path(args.out).resolve()
     (out / "ckpts").mkdir(parents=True, exist_ok=True)
 
+    has_cuda = bool(torch.cuda.is_available())
+    has_mps = bool(torch.backends.mps.is_available())
     if args.device == "auto":
-        device = "mps" if torch.backends.mps.is_available() else "cpu"
+        device = "cuda" if has_cuda else ("mps" if has_mps else "cpu")
     else:
         device = args.device
-        if device == "mps" and not torch.backends.mps.is_available():
+        if device == "cuda" and not has_cuda:
+            raise SystemExit("CUDA 不可用")
+        if device == "mps" and not has_mps:
             raise SystemExit("MPS 不可用")
-    print(f"[自博弈] torch {torch.__version__}  device={device}  mps_available={torch.backends.mps.is_available()}", flush=True)
+    print(f"[自博弈] torch {torch.__version__}  device={device}  cuda_available={has_cuda}  mps_available={has_mps}", flush=True)
 
     log_path = out / "selfplay.log"
     log_f = open(log_path, "a", encoding="utf-8")
