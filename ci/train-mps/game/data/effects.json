@@ -417,7 +417,7 @@
   "stack_max": 0,
   "base_prob": 100,
   "instant": true,
-  "desc": "对每个有老主顾的敌人造成 0+(2×层数)+1；每伤一队摸 1 张。"
+  "desc": "对每个有老主顾（N 层）的敌人造成 −⌊N/2⌋+0+N 穿透（负号＝系统随机给其补牌）；每伤一队摸 1 张。"
  },
  "42": {
   "id": 42,
@@ -437,7 +437,7 @@
   "stack": "stack",
   "stack_max": 0,
   "base_prob": 100,
-  "desc": "昔涟资源：每用战绩造成 1 点伤害得 1 层；终结技消耗 12 层。"
+  "desc": "昔涟资源：我方角色行动获得（黄金裔额外 +1）；终结技消耗 12 层。"
  },
  "44": {
   "id": 44,
@@ -648,7 +648,7 @@
   "stack": "stack",
   "stack_max": 0,
   "base_prob": 100,
-  "desc": "爻光资源：每造成 4 点伤害得 1 点。"
+  "desc": "爻光资源：每造成 6 点伤害得 1 点。"
  },
  "64": {
   "id": 64,
@@ -696,9 +696,9 @@
   "name": "宝石能量",
   "kind": "buff",
   "stack": "stack",
-  "stack_max": 9,
+  "stack_max": 0,
   "base_prob": 100,
-  "desc": "资源：远坂凛的宝石能量层数。"
+  "desc": "资源：远坂凛的宝石能量层数（强化战绩需 ≥15，终结技 +12）。"
  },
  "69": {
   "id": 69,
@@ -779,7 +779,7 @@
   "stack": "stack",
   "stack_max": 9,
   "base_prob": 100,
-  "desc": "资源：砂金•波戏的激情层数。"
+  "desc": "资源：砂金•戏浪的激情层数。"
  },
  "77": {
   "id": 77,
@@ -842,5 +842,81 @@
   "stack_max": 0,
   "base_prob": 100,
   "desc": "本回合内，我方每次弃牌后摸（弃牌数+1）张牌。"
+ },
+ "83": {
+  "id": 83,
+  "key": "BS_DRAW5",
+  "name": "黑天鹅·占卜",
+  "kind": "instant",
+  "stack": "replace",
+  "stack_max": 0,
+  "base_prob": 100,
+  "instant": true,
+  "desc": "黑天鹅回合开始：额外摸 1 张；若是五星则保留，否则弃掉重摸，直到摸到五星。"
+ },
+ "84": {
+  "id": 84,
+  "key": "TURN_SKIP",
+  "name": "跳过回合",
+  "kind": "debuff",
+  "stack": "refresh",
+  "stack_max": 1,
+  "base_prob": 100,
+  "desc": "目标的下一个回合被跳过；若其本轮已行动过，则跳过其下一轮的回合。"
+ },
+ "85": {
+  "id": 85,
+  "key": "LIEYANG",
+  "name": "烈阳",
+  "kind": "buff",
+  "stack": "refresh",
+  "stack_max": 1,
+  "base_prob": 100,
+  "av": true,
+  "av_start": 200,
+  "desc": "白厄：持续 200 行动值；期间普攻 0+2+0、战绩升级、不能再次施放终结技；结束时清空火种。"
+ },
+ "86": {
+  "id": 86,
+  "key": "JUNGONG",
+  "name": "军工",
+  "kind": "resource",
+  "stack": "stack",
+  "stack_max": 6,
+  "base_prob": 100,
+  "desc": "刻律德菈资源：上限 6；满 6 时可令本回合已用过战绩的己方角色重放一次战绩，然后清空。"
+ },
+ "87": {
+  "id": 87,
+  "key": "RIN_BOUNCE",
+  "name": "宝石弹射",
+  "kind": "instant",
+  "stack": "replace",
+  "stack_max": 0,
+  "base_prob": 100,
+  "instant": true,
+  "desc": "instant：随机弹射 data 次，每次 0.3+0+0.1，对每个目标合计后伤害取 ceil。"
+ },
+ "88": {
+  "id": 88,
+  "key": "RIN_ULT",
+  "name": "宝石风暴",
+  "kind": "instant",
+  "stack": "replace",
+  "stack_max": 0,
+  "base_prob": 100,
+  "instant": true,
+  "desc": "instant：对主目标 0+4+1，对其余敌方各 0+0+1。"
+ },
+ "89": {
+  "id": 89,
+  "key": "GIL_EXTRA",
+  "name": "王之辉光",
+  "kind": "instant",
+  "stack": "replace",
+  "stack_max": 0,
+  "base_prob": 100,
+  "instant": true,
+  "desc": "instant：若我方场上有 Saber，对本次技能的三名目标额外造成 2+0+1。"
  }
 }

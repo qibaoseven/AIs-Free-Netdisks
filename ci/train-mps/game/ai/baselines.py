@@ -119,14 +119,19 @@ def prune(game: Game, team, actions: list[Action], k: int) -> list[Action]:
 
 # ----------------------------------------------------------------------
 class RandomAI(BaseAgent):
-    """完全混乱：均匀随机挑动作，经常提前结束回合。"""
+    """混乱：几乎不出牌，出了也完全随机——乱选动作、乱选目标、乱弃牌、乱投奇异能量。"""
     name = "random"
     ui_mode = "random"
 
+    def __init__(self, seed: int | None = None, pass_first: float = 0.99, pass_after: float = 0.99):
+        super().__init__(seed)
+        self.pass_first = pass_first     # 回合开始直接发呆（结束回合）的概率
+        self.pass_after = pass_after     # 出过 1 张之后继续发呆的概率
+
     def choose(self, game, team, actions, acted):
-        if acted > 0 and self.rng.random() < 0.28:
+        if acted > 0 and self.rng.random() < self.pass_after:
             return None
-        if self.rng.random() < 0.06:
+        if self.rng.random() < self.pass_first:
             return None
         act = self.rng.choice(actions)
         # 随机换一个目标（有时不打最优目标）
@@ -140,94 +145,59 @@ class RandomAI(BaseAgent):
 
 
 class WeakAI(BaseAgent):
-    """弱：会打完全部普攻，偶尔用一次战绩/终结技；目标随机，不做规划。"""
+    """弱（新手）：只会按键式普攻——每回合 80% 概率直接发呆结束，剩下 20% 也只会普攻一张；
+    不碰战绩、不放终结技、不投奇异能量。"""
     name = "weak"
     ui_mode = "random"
 
+    def __init__(self, seed: int | None = None, skip: float = 0.84):
+        super().__init__(seed)
+        self.skip = skip
+
     def choose(self, game, team, actions, acted):
-        r = self.rng.random()
-        ults = [a for a in actions if a.kind == "ult"]
-        skills = [a for a in actions if a.kind == "skill"]
+        if acted > 0:
+            return None
+        if self.rng.random() < self.skip:
+            return None
         basics = [a for a in actions if a.kind == "basic"]
-        if ults and r < 0.18:
-            return self.rng.choice(ults)
-        if skills and r < 0.22 and acted < 2:
-            return self.rng.choice(skills)
         if basics:
             return self.rng.choice(basics)
-        if skills and self.rng.random() < 0.5:
-            return self.rng.choice(skills)
-        if ults:
-            return self.rng.choice(ults)
         return None
 
 
 class GreedyAI(BaseAgent):
-    """贪心：1 步前瞻（克隆局面模拟每个候选动作，选评估值最高的），可配置预算。"""
+    """贪心（普通玩家）：每回合 50% 概率直接过；出牌时把能用的牌全打出去，
+    每一步只看静态分（大 > 战绩 > 普攻，集火手牌最少的敌人），不模拟、不投奇异能量。"""
     name = "greedy"
     ui_mode = "smart"
 
-    def __init__(self, seed: int | None = None, top_k: int = 14, depth2_k: int = 0):
+    def __init__(self, seed: int | None = None, top_k: int = 14, depth2_k: int = 0, skip: float = 0.52):
         super().__init__(seed)
-        self.top_k = top_k
+        self.top_k = top_k          # 兼容旧签名
         self.depth2_k = depth2_k
-
-    def _clone_apply(self, game: Game, team, act: Action):
-        ng = clone_game(game)
-        nt = ng.team_by_tid(team.tid)
-        ok = execute_action(ng, nt, act)
-        return ng, nt, ok
+        self.skip = skip
 
     def choose(self, game, team, actions, acted):
-        tid = team.tid
-        base_val = evaluate(game, tid)
-        cands = prune(game, team, actions, self.top_k)
-        best = None
-        best_val = base_val + 1e-6
-        scored = []
-        for act in cands:
-            ng, nt, ok = self._clone_apply(game, team, act)
-            if not ok:
-                continue
-            v = evaluate(ng, tid)
-            if v > best_val:
-                best_val, best = v, act
-            if self.depth2_k:
-                scored.append((v, act, ng))
-        if self.depth2_k and scored:
-            scored.sort(key=lambda x: -x[0])
-            overall_best_val = base_val + 1e-6
-            overall_best = None
-            for v1, act, ng in scored[: min(4, len(scored))]:
-                if not ng.team_by_tid(tid).alive:
-                    continue
-                nxt = enumerate_actions(ng, ng.team_by_tid(tid))
-                if not nxt:
-                    if v1 > overall_best_val:
-                        overall_best_val, overall_best = v1, act
-                    continue
-                best2 = v1
-                for a2 in prune(ng, ng.team_by_tid(tid), nxt, self.depth2_k):
-                    ng2 = clone_game(ng)
-                    nt2 = ng2.team_by_tid(tid)
-                    if not execute_action(ng2, nt2, a2):
-                        continue
-                    v2 = evaluate(ng2, tid)
-                    if v2 > best2:
-                        best2 = v2
-                if best2 > overall_best_val:
-                    overall_best_val, overall_best = best2, act
-            if overall_best is not None:
-                best = overall_best
+        if acted == 0 and self.rng.random() < self.skip:
+            return None
+        pool = [a for a in actions if not getattr(a, "use_energy", 0)]
+        if not pool:
+            pool = actions
+        best = max(pool, key=lambda a: static_score(game, team, a))
         return best
 
 
-class StrongAI(GreedyAI):
-    """强：2 步前瞻 + 更宽候选 + 击杀优先（评估里已含击杀大分）。"""
-    name = "strong"
-
-    def __init__(self, seed: int | None = None):
-        super().__init__(seed, top_k=18, depth2_k=6)
+class StrongAI:
+    """强（大师级）：本回合 beam search + 真实模拟对手整个回合（见 ai/master.py 的 MasterAI）。"""
+    def __new__(cls, seed: int | None = None, **kw):
+        from .master import MasterAI
+        kw.setdefault("opp_model", "strong")
+        kw.setdefault("blind", True)      # 公平陪练：不偷看对手手牌/牌堆/真实骰子
+        for k, v in (("width", 32), ("beam", 8), ("depth", 5), ("rescore", 12)):
+            kw.setdefault(k, v)
+        ag = MasterAI(seed=seed, **kw)
+        ag.name = "strong"
+        return ag
 
 
 AGENTS = {

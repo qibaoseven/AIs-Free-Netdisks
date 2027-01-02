@@ -49,15 +49,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 0
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "同谐交响",
-     "desc": "我方立即行动；2 回合内伤害额外 +60%。",
-     "impl": "trail_harm:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
     }
    }
   },
@@ -72,15 +63,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 0
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "不退之誓",
-     "desc": "嘲讽 T1 一回合，自身获得 20 护盾。",
-     "impl": "trail_pres:ult",
-     "needs": 1,
-     "energy_cost": 150,
-     "energy_after": 5
     }
    }
   },
@@ -95,15 +77,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "湮灭之拳",
-     "desc": "T1 手牌<3 时造成 0+4+0，否则 0+2+0。",
-     "impl": "trail_dest:ult",
-     "needs": 1,
-     "energy_cost": 150,
-     "energy_after": 5
     }
    }
   },
@@ -116,7 +89,7 @@
      "desc": "对 T1 造成 0+0+1 并挂「欢愉」标记 1 回合。",
      "impl": "trail_elat:skill",
      "sp_cost": 1,
-     "energy": 30,
+     "energy": 20,
      "needs": 1
     },
     "ult": {
@@ -125,7 +98,7 @@
      "desc": "所有带「欢愉」标记的敌方：我方按其层数摸牌并对其造成 0+层数+0。",
      "impl": "trail_elat:ult",
      "needs": 0,
-     "energy_cost": 150,
+     "energy_cost": 170,
      "energy_after": 5
     }
    }
@@ -139,17 +112,8 @@
      "desc": "对 T1 造成 0+1+0，挂「终焉」易伤 8%（2 回合），我方增伤 15%（2 回合）。",
      "impl": "trail_final:skill",
      "sp_cost": 1,
-     "energy": 30,
+     "energy": 20,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "终末的注脚",
-     "desc": "全体 2+0+0，全体挂终焉，我方增伤 30%（2 回合）。",
-     "impl": "trail_final:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
     },
     "chain": {
      "partner": "firefly_afterflare",
@@ -341,11 +305,12 @@
     "skill": {
      "kind": "skill",
      "name": "历史的孤证",
-     "desc": "目标自选弃 2 张，然后自己摸 2 张。",
+     "desc": "选一名目标（可为己方），其自选弃 2 张，然后自己摸 2 张。",
      "impl": "clara:skill",
      "sp_cost": 1,
      "energy": 30,
-     "needs": 0
+     "needs": 1,
+     "target_self": true
     }
    },
    "passives": [
@@ -361,20 +326,11 @@
     "skill": {
      "kind": "skill",
      "name": "剑心",
-     "desc": "对 T1 造成 0+2+1，获得 1 层「剑心」。",
+     "desc": "对两名敌方各造成 0+2+0。",
      "impl": "yunli:skill",
      "sp_cost": 1,
      "energy": 30,
-     "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "剑心•断",
-     "desc": "消耗全部剑心：每层对随机敌方 2+0+0，并获得 2×层数 护盾。",
-     "impl": "yunli:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
+     "needs": 2
     }
    }
   },
@@ -427,19 +383,38 @@
   "phainon": {
    "name": "白厄",
    "skills": {
+    "enhanced_basic": {
+     "kind": "enhanced_basic",
+     "name": "烈阳•普攻",
+     "desc": "对 T1 造成 0+2+0。",
+     "impl": "phainon:enhanced_basic",
+     "needs": 1,
+     "requires_effect": "LIEYANG"
+    },
     "skill": {
      "kind": "skill",
      "name": "烈阳",
-     "desc": "对两名敌方各 0+3+1，获得 (b+2) 个火种（b=已施放终结技次数）。",
+     "desc": "对两名敌方各 0+3+1，火种 += randint(2,5)。",
      "impl": "phainon:skill",
      "sp_cost": 1,
      "energy": 30,
-     "needs": 2
+     "needs": 2,
+     "blocked_by_effect": "LIEYANG"
+    },
+    "enhanced_skill": {
+     "kind": "enhanced_skill",
+     "name": "烈阳•炽",
+     "desc": "对三名敌方各 0+round(火种/2)+round(火种/4)。",
+     "impl": "phainon:enhanced_skill",
+     "sp_cost": 1,
+     "energy": 30,
+     "needs": 3,
+     "requires_effect": "LIEYANG"
     },
     "ult": {
      "kind": "ult",
      "name": "白厄•终末",
-     "desc": "需火种≥12：消耗 12 个火种，对全体造成 0+(6+3b)+b，b+=1。",
+     "desc": "需火种≥12：开启 200 行动值的倒计时「烈阳」（期间不能再次施放终结技，普攻升级为 0+2+0、战绩升级）；倒计时结束后火种清零。",
      "impl": "phainon:ult",
      "needs": 0,
      "energy_cost": 0,
@@ -447,7 +422,8 @@
      "ult_cond": {
       "effect": "SPARK",
       "min": 12
-     }
+     },
+     "blocked_by_effect": "LIEYANG"
     }
    },
    "energy_mode": "none"
@@ -488,7 +464,7 @@
     "ult": {
      "kind": "ult",
      "name": "死人指",
-     "desc": "对 T1 造成 0+4+0。",
+     "desc": "对 T1 造成 0+3+0。",
      "impl": "boothill:ult",
      "needs": 0,
      "energy_cost": 150,
@@ -502,31 +478,12 @@
     "skill": {
      "kind": "skill",
      "name": "割裂",
-     "desc": "对 T1 造成 0+2+0，并获得一次额外普攻（+50% 增伤）。",
+     "desc": "对 T1 造成 0+2+0。",
      "impl": "seele:skill",
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "乱蝶",
-     "desc": "对 T1 造成 0+2+0。",
-     "impl": "seele:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
     }
-   },
-   "passives": [
-    {
-     "trigger": "on_kill",
-     "impl": "seele:passive_kill"
-    }
-   ],
-   "auto_skill": {
-    "threshold": 3,
-    "impl": "seele:ult"
    }
   },
   "yanqing": {
@@ -591,15 +548,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "不灭之躯",
-     "desc": "我方获得 12 护盾。",
-     "impl": "undying:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
     }
    },
    "revive": 3
@@ -619,7 +567,7 @@
     "ult": {
      "kind": "ult",
      "name": "无限剑制",
-     "desc": "对两名敌方各造成 0+2c+0；若两次合计伤害>10，c-=1 并自弃 1 张。",
+     "desc": "对两名敌方各造成 0+c+1；若两次合计伤害>10，c-=1 并自弃 1 张。",
      "impl": "archer:ult",
      "needs": 2,
      "energy_cost": 150,
@@ -629,17 +577,13 @@
   },
   "jade": {
    "name": "翡翠",
-   "skills": {
-    "skill": {
-     "kind": "skill",
-     "name": "翡翠之誓",
-     "desc": "对三名敌方 0+2+0 / 0+3+0 / 0+2+0。",
-     "impl": "jade:skill",
-     "sp_cost": 1,
-     "energy": 30,
-     "needs": 3
+   "skills": {},
+   "passives": [
+    {
+     "trigger": "other_turn_start",
+     "impl": "jade:passive_other"
     }
-   }
+   ]
   },
   "the_herta": {
    "name": "大黑塔",
@@ -696,33 +640,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 2
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "缭乱",
-     "desc": "进入缭乱（行动值 240，期间解锁强化普攻/强化战绩）。",
-     "impl": "rappa:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
-    },
-    "enhanced_basic": {
-     "kind": "enhanced_basic",
-     "name": "缭乱•忍法",
-     "desc": "对 T1 造成 0+1+2。",
-     "impl": "rappa:enhanced_basic",
-     "needs": 1,
-     "requires_effect": "LIAOLUAN"
-    },
-    "enhanced_skill": {
-     "kind": "enhanced_skill",
-     "name": "缭乱•大乱破",
-     "desc": "3+1+0 与 2+1+0；若击杀则立即行动。",
-     "impl": "rappa:enhanced_skill",
-     "sp_cost": 0,
-     "energy": 30,
-     "needs": 2,
-     "requires_effect": "LIAOLUAN"
     }
    }
   },
@@ -732,12 +649,11 @@
     "skill": {
      "kind": "skill",
      "name": "神君",
-     "desc": "对三名敌方各 2+0+0（每回合可用 2 次）。",
+     "desc": "对三名敌方各 2+0+0。",
      "impl": "jingyuan:skill",
      "sp_cost": 1,
      "energy": 30,
-     "needs": 3,
-     "uses_per_turn": 2
+     "needs": 3
     }
    }
   },
@@ -829,15 +745,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "全知之眼",
-     "desc": "对 T1 造成 0+1+1 并展示其 3 张手牌。",
-     "impl": "anaxa:ult",
-     "needs": 1,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    }
   },
@@ -902,7 +809,7 @@
     "ult": {
      "kind": "ult",
      "name": "晴歌",
-     "desc": "我方立即行动；按当前氛围层数对敌方全体造成 0+N+0，增伤 40%（2 回合），清空氛围。",
+     "desc": "我方立即行动；按当前氛围层数对敌方全体造成 0+N+0，增伤 100%（2 回合），清空氛围。",
      "impl": "robin_summer:ult",
      "needs": 0,
      "energy_cost": 150,
@@ -945,7 +852,7 @@
     "skill": {
      "kind": "skill",
      "name": "慢捻",
-     "desc": "我方增伤 75%（2 回合）。",
+     "desc": "我方增伤 50%（2 回合）。",
      "impl": "ruanmei:skill",
      "sp_cost": 1,
      "energy": 30,
@@ -996,37 +903,32 @@
    "skills": {
     "skill": {
      "kind": "skill",
-     "name": "律法",
-     "desc": "我方增伤 10%（3 回合），叠 4 层「律法」。",
+     "name": "军工",
+     "desc": "对 T1 造成 1+0+0；全队增伤 +10%（1 回合）；回 30 能量；+1 军工。",
      "impl": "cerydra:skill",
      "sp_cost": 1,
-     "energy": 0,
-     "needs": 0
+     "energy": 30,
+     "needs": 1
     },
     "ult": {
      "kind": "ult",
      "name": "刻律德菈",
-     "desc": "需律法≥16：按 0+X+1 分配律法+1 点伤害；每层律法使增伤 +10%（3 回合）；清空律法。",
+     "desc": "需 80 能量：+1 军工；立即开始一个额外回合（该回合内增伤 +100%，结束后回到原回合）。",
      "impl": "cerydra:ult",
-     "needs": 3,
-     "energy_cost": 0,
-     "energy_after": 0,
-     "ult_cond": {
-      "effect": "LAW",
-      "min": 16
-     },
-     "alloc": {
-      "from_effect": "LAW",
-      "mul": 1,
-      "plus": 1,
-      "slots": 3
-     }
+     "needs": 0,
+     "energy_cost": 80,
+     "energy_after": 5
     }
    },
-   "energy_mode": "none"
+   "passives": [
+    {
+     "trigger": "jungong_full",
+     "impl": "cerydra:passive_recast"
+    }
+   ]
   },
   "aventurine_wave": {
-   "name": "砂金•波戏",
+   "name": "砂金•戏浪",
    "skills": {
     "skill": {
      "kind": "skill",
@@ -1101,20 +1003,20 @@
     "skill": {
      "kind": "skill",
      "name": "炉火",
-     "desc": "我方全队回能 15，增伤 25%（2 回合）。",
+     "desc": "我方全队回能 25，增伤 40%（2 回合）。",
      "impl": "mikhail:skill",
      "sp_cost": 1,
-     "energy": 30,
+     "energy": 40,
      "needs": 0
     },
     "ult": {
      "kind": "ult",
      "name": "米哈伊尔的鼓舞",
-     "desc": "我方全队回能 10，增伤 50%（2 回合），我方战绩/终结技伤害 +30%（2 回合），摸 1 张。",
+     "desc": "我方全队回能 20，增伤 70%（2 回合），我方战绩/终结技伤害 +50%（2 回合），摸 2 张。",
      "impl": "mikhail:ult",
      "needs": 0,
-     "energy_cost": 130,
-     "energy_after": 5
+     "energy_cost": 100,
+     "energy_after": 10
     }
    },
    "note": "5.0 预测角色"
@@ -1122,14 +1024,14 @@
   "kafka": {
    "name": "卡芙卡",
    "skills": {
-    "ult": {
-     "kind": "ult",
-     "name": "悲情",
-     "desc": "三名敌方各 0+3+0，并挂 3 回合雷持续伤害（每回合 1 点穿透）。",
-     "impl": "kafka:ult",
-     "needs": 3,
-     "energy_cost": 130,
-     "energy_after": 5
+    "skill": {
+     "kind": "skill",
+     "name": "言灵",
+     "desc": "选两名敌方各造成 0+2+0（对方自选弃牌），并跳过 T1 的下一回合（其本轮行动若已过，则顺延到下一轮）。",
+     "impl": "kafka:skill",
+     "sp_cost": 1,
+     "energy": 30,
+     "needs": 2
     }
    },
    "aura": [
@@ -1152,20 +1054,11 @@
     "skill": {
      "kind": "skill",
      "name": "引力坍缩",
-     "desc": "随机对敌方弹射 4 次，每次 0+1+0。",
+     "desc": "随机对敌方弹射 2 次，每次 0+1+0。",
      "impl": "welt:skill",
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "黑洞",
-     "desc": "对 T1 造成 0+3+0，敌方全体易伤 20%（2 回合）。",
-     "impl": "welt:ult",
-     "needs": 1,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    },
    "passives": [
@@ -1195,20 +1088,11 @@
     "skill": {
      "kind": "skill",
      "name": "骇客",
-     "desc": "我方增伤 50%（1 回合），T1 易伤 30%（2 回合）。",
+     "desc": "我方增伤 50%（1 回合）。",
      "impl": "silverwolf:skill",
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "零号协议",
-     "desc": "敌方全体 2+0+0，挂「伤痕放大」3 回合（每个数字 +1）。",
-     "impl": "silverwolf:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    }
   },
@@ -1223,40 +1107,18 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "归途",
-     "desc": "随机暂移 T1 的 2 张手牌（其回合结束时归还）。",
-     "impl": "fugue:ult",
-     "needs": 1,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    }
   },
   "blackswan": {
    "name": "黑天鹅",
-   "skills": {
-    "skill": {
-     "kind": "skill",
-     "name": "奥迹",
-     "desc": "对 T1 造成 0+1+1 并叠 1 层「奥迹」（回合开始自弃等量手牌）。",
-     "impl": "blackswan:skill",
-     "sp_cost": 1,
-     "energy": 30,
-     "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "黄昏",
-     "desc": "全体：有奥迹者再叠 1 层，若原有≥1 层则按现有层数 0+N+0。",
-     "impl": "blackswan:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
+   "skills": {},
+   "passives": [
+    {
+     "trigger": "turn_start",
+     "impl": "blackswan:passive_start"
     }
-   }
+   ]
   },
   "cipher": {
    "name": "赛飞儿",
@@ -1273,7 +1135,7 @@
     "ult": {
      "kind": "ult",
      "name": "赛飞儿",
-     "desc": "对有恩主者 0+2N+1 穿透，并摸 1 张。",
+     "desc": "对每个有「老主顾」的敌人造成 −⌊N/2⌋+0+N 穿透（负号＝系统随机给其补 ⌊N/2⌋ 张牌，再盲拿 N 张），并摸 1 张。",
      "impl": "cipher:ult",
      "needs": 0,
      "energy_cost": 140,
@@ -1292,15 +1154,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 2
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "深海回响",
-     "desc": "敌方全体 1+1+0 并易伤 40%（3 回合）。",
-     "impl": "hysilens:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
     }
    }
   },
@@ -1310,45 +1163,23 @@
     "skill": {
      "kind": "skill",
      "name": "大丽花",
-     "desc": "0+1+0。",
+     "desc": "对 T1 造成 0+1+0；我方增伤 +20%（1 回合）。",
      "impl": "constance:skill",
      "sp_cost": 1,
      "energy": 30,
      "needs": 2
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "禁断花庭",
-     "desc": "0+0+1 与 0+1+1，并使 T1/T2 的 5★ 角色 1 回合内无法使用战绩/终结技。",
-     "impl": "constance:ult",
-     "needs": 2,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    }
   },
   "pearl": {
-   "name": "珍珠",
-   "skills": {
-    "skill": {
-     "kind": "skill",
-     "name": "蚌珠",
-     "desc": "对 T1 造成 0+1+0 并挂「蚌珠」（每层受击伤害 +10%，最多 3 层）。",
-     "impl": "pearl:skill",
-     "sp_cost": 1,
-     "energy": 30,
-     "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "珠泪",
-     "desc": "敌方全体 1+0+0、全体挂蚌珠，并易伤 10%（2 回合）。",
-     "impl": "pearl:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
+   "name": "真珠",
+   "skills": {},
+   "passives": [
+    {
+     "trigger": "turn_start",
+     "impl": "pearl:passive_start"
     }
-   }
+   ]
   },
   "aventurine": {
    "name": "砂金",
@@ -1361,15 +1192,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 0
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "轮盘赌",
-     "desc": "敌方全体 1+0+0，我方获得 40 护盾。",
-     "impl": "aventurine:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    },
    "passives": [
@@ -1413,15 +1235,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 0
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "龙腾",
-     "desc": "敌方全体 0+1+0，自己 15 护盾并增伤 25%（1 回合）。",
-     "impl": "dan_heng_ter:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
     }
    }
   },
@@ -1445,15 +1258,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 0
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "尾巴大爷",
-     "desc": "摸 5 张，我方增伤 50%（2 回合）。",
-     "impl": "huohuo:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    },
    "passives": [
@@ -1474,21 +1278,15 @@
   },
   "bailu": {
    "name": "白露",
-   "skills": {
-    "ult": {
-     "kind": "ult",
-     "name": "龙吟",
-     "desc": "首次：复活一个阵亡队伍（友方 10 张 / 其他 7 张）；之后：摸 3 张。",
-     "impl": "bailu:ult",
-     "needs": 0,
-     "energy_cost": 150,
-     "energy_after": 5
-    }
-   },
+   "skills": {},
    "passives": [
     {
      "trigger": "turn_start",
      "impl": "bailu:passive_start"
+    },
+    {
+     "trigger": "on_team_death",
+     "impl": "bailu:passive_revive"
     }
    ]
   },
@@ -1516,10 +1314,6 @@
    },
    "passives": [
     {
-     "trigger": "turn_start",
-     "impl": "aglaea:passive_start"
-    },
-    {
      "trigger": "turn_end",
      "impl": "aglaea:passive_end"
     }
@@ -1540,7 +1334,7 @@
     "ult": {
      "kind": "ult",
      "name": "遐蝶",
-     "desc": "充能型（得/失牌 +4%）：消耗全部蝶影，每层全体 1+0+0 并回收 1 张；≥4 层时额外行动。",
+     "desc": "充能型（得/失牌 +4%）：消耗全部蝶影，每层全体 1+0+0 并回收 1 张。",
      "impl": "castorice:ult",
      "needs": 0,
      "energy_cost": 100,
@@ -1561,15 +1355,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "彩虹",
-     "desc": "本回合内每次弃牌后摸（弃牌数+1）张。",
-     "impl": "hyacine:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    }
   },
@@ -1600,44 +1385,44 @@
       "plus": 1,
       "slots": 3
      }
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "月蚀",
-     "desc": "从弃牌堆随机回收 2 张。",
-     "impl": "evernight:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    }
   },
   "cyrene": {
    "name": "昔涟",
    "skills": {
+    "skill": {
+     "kind": "skill",
+     "name": "昔涟之泪",
+     "desc": "对两名敌方各 0+2+0。",
+     "impl": "cyrene:skill",
+     "sp_cost": 1,
+     "energy": 30,
+     "needs": 2
+    },
     "ult": {
      "kind": "ult",
      "name": "昔涟",
-     "desc": "需碎片≥36：消耗 20 个碎片，敌方全体 0+2+1，并永久增伤 +40%。",
+     "desc": "需 12 碎片（首次需 27）：消耗 12 个碎片，敌方全体 0+3+2，并永久增伤 +40%。",
      "impl": "cyrene:ult",
      "needs": 0,
      "energy_cost": 0,
      "energy_after": 0,
      "ult_cond": {
       "effect": "FRAGMENT",
-      "min": 36
+      "min": 12
+     },
+     "ult_cond_first": {
+      "effect": "FRAGMENT",
+      "min": 27
      }
     }
    },
    "energy_mode": "none",
    "passives": [
     {
-     "trigger": "turn_start",
-     "impl": "cyrene:passive_start"
-    },
-    {
-     "trigger": "on_damage",
-     "impl": "cyrene:passive_damage"
+     "trigger": "on_ally_action",
+     "impl": "cyrene:passive_action"
     }
    ]
   },
@@ -1652,15 +1437,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 2
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "狂欢时刻",
-     "desc": "本回合进入狂欢（普攻变为 0+0+2/0+0+3，使用战绩后获额外普攻）；对所有单位（含自己）0+2+1；若本回合已用战绩>2 则升级为强化狂欢。",
-     "impl": "sparxie:ult",
-     "needs": 0,
-     "energy_cost": 100,
-     "energy_after": 5
     }
    }
   },
@@ -1676,15 +1452,6 @@
      "energy": 25,
      "needs": 1,
      "uses_per_turn": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "欢愉终结",
-     "desc": "欢愉>5：全体 0+1+2、全体 0+3+1 并回 10% 能量；否则全体 0+1+1。清空欢愉。",
-     "impl": "yaoguang:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    },
    "passives": [
@@ -1737,15 +1504,6 @@
      "sp_cost": 1,
      "energy": 30,
      "needs": 1
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "因果回响",
-     "desc": "本回合每偷到 1 张牌，就对其原队伍造成 0+1+0。",
-     "impl": "evanescia:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
     }
    }
   },
@@ -1755,33 +1513,32 @@
     "skill": {
      "kind": "skill",
      "name": "宝石魔术",
-     "desc": "获得 1 宝石能量；对 T1 造成 0+1+0 并追加 1 次随机 0+1+0。",
+     "desc": "对 T1 造成 0+2+0；回能 40。",
      "impl": "rin:skill",
      "sp_cost": 1,
-     "energy": 30,
+     "energy": 40,
      "needs": 1
     },
     "enhanced_skill": {
      "kind": "enhanced_skill",
-     "name": "强化•宝石轰炸",
-     "desc": "消耗 3 宝石能量：敌方全体 0+1+0，追加 1 次随机 0+1+0，我方增伤 20%（2 回合）。",
+     "name": "宝石弹射",
+     "desc": "需「宝石」≥15：消耗全部宝石，随机弹射「宝石」次 0.3+0+0.1（按目标汇总后向上取整），回 50 能量。",
      "impl": "rin:enhanced_skill",
      "sp_cost": 0,
-     "energy": 30,
+     "energy": 0,
      "needs": 0,
-     "requires_effect": "GEM_ENERGY",
-     "consume": {
+     "requires_effect_min": {
       "effect": "GEM_ENERGY",
-      "amount": 3
+      "min": 15
      }
     },
     "ult": {
      "kind": "ult",
-     "name": "无限剑制•宝石",
-     "desc": "清空宝石能量，每层对随机敌方造成 2+0+0。",
+     "name": "宝石风暴",
+     "desc": "需 160 能量：对 T1 造成 0+4+1，其余敌方各 0+0+1，获得 12 颗「宝石」。",
      "impl": "rin:ult",
-     "needs": 0,
-     "energy_cost": 140,
+     "needs": 1,
+     "energy_cost": 160,
      "energy_after": 5
     }
    },
@@ -1797,41 +1554,18 @@
    "skills": {
     "skill": {
      "kind": "skill",
-     "name": "王之财宝•试探",
-     "desc": "对 T1 造成 0+2+0。",
+     "name": "王之财宝",
+     "desc": "对三名敌方各 0+1+1；若我方场上有 Saber，额外对这三名敌方各造成 2+0+1。",
      "impl": "gilgamesh:skill",
      "sp_cost": 1,
      "energy": 30,
-     "needs": 1
-    },
-    "enhanced_skill": {
-     "kind": "enhanced_skill",
-     "name": "王之财宝",
-     "desc": "消耗 5 层利息：2+1+0 / 1+1+0 / 1+1+0。",
-     "impl": "gilgamesh:enhanced_skill",
-     "sp_cost": 0,
-     "energy": 30,
-     "needs": 3,
-     "requires_effect": "INTEREST",
-     "consume": {
-      "effect": "INTEREST",
-      "amount": 5
-     }
-    },
-    "ult": {
-     "kind": "ult",
-     "name": "天地乖离•开辟之星",
-     "desc": "敌方全体 3+0+0，我方增伤 20%（2 回合）。",
-     "impl": "gilgamesh:ult",
-     "needs": 0,
-     "energy_cost": 140,
-     "energy_after": 5
+     "needs": 3
     }
    },
    "passives": [
     {
-     "trigger": "on_ally_action",
-     "impl": "gilgamesh:passive_ally"
+     "trigger": "on_any_death",
+     "impl": "gilgamesh:passive_death"
     }
    ]
   },

@@ -155,8 +155,10 @@ def _enemy_pool(game: Game, team) -> list:
     return enemies
 
 
-def target_combos(game: Game, team, needs: int) -> list[tuple]:
+def target_combos(game: Game, team, needs: int, include_self: bool = False) -> list[tuple]:
     enemies = _enemy_pool(game, team)
+    if include_self:
+        enemies = [team] + enemies
     if needs <= 0:
         return [()]
     if not enemies:
@@ -269,7 +271,7 @@ def enumerate_actions(game: Game, team, include_enhanced=True) -> list[Action]:
     if not team.alive or game.game_over:
         return []
     out: list[Action] = []
-    eopts = energy_options(team)
+    eopts = energy_options(team) if getattr(game, "season_mechanic", None) == "赌命" else [0]
 
     def with_energy(base_kwargs: dict, base_label: str):
         for u in eopts:
@@ -292,7 +294,7 @@ def enumerate_actions(game: Game, team, include_enhanced=True) -> list[Action]:
             if not include_enhanced and sd.get("kind") == "enhanced_skill":
                 continue
             needs = int(sd.get("needs", 1 if sd.get("kind") == "skill" else 0))
-            combos = target_combos(game, team, needs)
+            combos = target_combos(game, team, needs, include_self=bool(sd.get("target_self")))
             if needs > 0 and not combos:
                 continue
             if needs <= 0:
@@ -303,6 +305,21 @@ def enumerate_actions(game: Game, team, include_enhanced=True) -> list[Action]:
                     out.extend(with_energy(dict(kind="skill", card_uid=card.uid, skill_name=sname,
                                                 targets=combo, args=args),
                                            f"{card.name} {sd.get('name', sname)}→{combo} args={args}"))
+        # 刻律德菈被动：军工=6 时重放一次本回合已用过的战绩
+        if team.effect_sum("JUNGONG") >= 6 and card.skill_used > 0:
+            for sname, sd in game.skill_options(team, card, recast=True):
+                needs = int(sd.get("needs", 1 if sd.get("kind") == "skill" else 0))
+                combos = target_combos(game, team, needs, include_self=bool(sd.get("target_self")))
+                if needs > 0 and not combos:
+                    continue
+                if needs <= 0:
+                    combos = [()]
+                for combo in combos:
+                    tgts = [game.team_by_tid(t) for t in combo]
+                    for args in action_args_variants(game, team, card, sd, tgts):
+                        out.extend(with_energy(dict(kind="recast", card_uid=card.uid, skill_name=sname,
+                                                    targets=combo, args=args),
+                                               f"军工重放 {card.name} {sd.get('name', sname)}→{combo}"))
         # 终结技
         if game.ult_ready(team, card):
             sd = game.assets.kit(card.key).get("skills", {}).get("ult")
@@ -338,6 +355,9 @@ def execute_action(game: Game, team, act: Action) -> bool:
     if act.kind == "skill":
         return game.do_skill(team, card, act.skill_name, targets=targets if targets else None,
                              args=list(act.args) if act.args else None, use_energy=ue)
+    if act.kind == "recast":
+        return game.do_skill(team, card, act.skill_name, targets=targets if targets else None,
+                             args=list(act.args) if act.args else None, use_energy=ue, recast=True)
     if act.kind == "ult":
         return game.do_ult(team, card, targets=targets if targets else None,
                            args=list(act.args) if act.args else None, use_energy=ue)

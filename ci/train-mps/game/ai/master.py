@@ -17,6 +17,8 @@ MasterAI 的做法：
 """
 from __future__ import annotations
 
+import random
+
 from .baselines import BaseAgent, prune
 from dataclasses import replace
 
@@ -111,7 +113,8 @@ class MasterAI(BaseAgent):
     def __init__(self, seed: int | None = None, width: int = 24, beam: int = 6, depth: int = 4,
                  rescore: int = 8, opp_k: int = 16, opp_turns: int = 2,
                  threat_k: int = 10, threat_w: float = 0.7, reply_mode: str = "turn",
-                 opp_model: str = "greedy", energy_sweep: bool = True, sweep_top: int = 8):
+                 opp_model: str = "greedy", energy_sweep: bool = True, sweep_top: int = 8,
+                 blind: bool = False, blind_samples: int = 2):
         super().__init__(seed)
         self.width = width            # 每层候选动作数（静态剪枝后）
         self.beam = beam              # 每层保留推进的序列数
@@ -125,8 +128,41 @@ class MasterAI(BaseAgent):
         self.opp_model = opp_model    # 对手回合模型："greedy"（1 步）/ "strong"（2 步）
         self.energy_sweep = energy_sweep  # 根节点对 top 动作枚举全部奇异能量投入量（知命+赌命）
         self.sweep_top = sweep_top
+        # blind=True：公平模式（强陪练用）——不偷看隐藏信息：
+        #   · 不读对手手牌内容（只知道张数），不读真实牌堆顺序，不读真实 rng 状态；
+        #   · 每次克隆搜索时，把「未知池 = 所有对手手牌 + 牌堆」按公开张数重新洗牌采样，
+        #     再在这个采样世界上做搜索与对手回合模拟。公开信息（自己手牌、弃牌堆、场上效果/护盾/行动值）照常用。
+        self.blind = blind
+        self.blind_samples = blind_samples
+        self._blind_ctr = 0
 
     # ------------------------------------------------------------------
+    def _blind_clone(self, st, tid: int):
+        """公平模式的克隆：保留公开信息，把隐藏信息（对手手牌 + 牌堆）按公开张数重新随机采样。"""
+        ng = clone_game(st)
+        me = ng.team_by_tid(tid)
+        hidden = list(ng.deck)
+        counts = []
+        for t in ng.teams:
+            if t is me:
+                continue
+            counts.append((t, len(t.hand)))
+            hidden.extend(t.hand)
+            t.hand = []
+        self._blind_ctr += 1
+        r = random.Random((int(ng.turn_serial) + 1) * 100003 + self._blind_ctr * 7919
+                          + len(me.hand) * 31 + int(ng.av_clock * 16))
+        r.shuffle(hidden)
+        for t, n in counts:
+            t.hand = hidden[:n]
+            hidden = hidden[n:]
+        ng.deck = hidden
+        ng.rng = r          # 模拟里的随机结果也用采样 rng，不蹭真实 rng 的骰子
+        return ng
+
+    def _clone(self, st, tid: int):
+        return self._blind_clone(st, tid) if self.blind else clone_game(st)
+
     @staticmethod
     def _terminal(g, tid: int):
         if g.game_over:
@@ -152,7 +188,7 @@ class MasterAI(BaseAgent):
                 continue
             base = evaluate(g, opp.tid)
             for a in prune(g, opp, acts, k):
-                ng = clone_game(g)
+                ng = self._clone(g, tid)
                 nt = ng.team_by_tid(opp.tid)
                 if not execute_action(ng, nt, a):
                     continue
@@ -169,8 +205,7 @@ class MasterAI(BaseAgent):
     # ------------------------------------------------------------------
     # 真实模拟：我停手 → 对手整个回合（可能连动）→ 回到我
     # ------------------------------------------------------------------
-    def _reply_value(self, g, tid: int) -> float:
-        ng = clone_game(g)
+    def _reply_one(self, ng, tid: int) -> float:
         me = ng.team_by_tid(tid)
         if me is None or not me.alive:
             return -WIN
@@ -192,6 +227,12 @@ class MasterAI(BaseAgent):
                 return t
         return evaluate(ng, tid)
 
+    def _reply_value(self, g, tid: int) -> float:
+        if self.blind and self.blind_samples > 1:
+            vals = [self._reply_one(self._clone(g, tid), tid) for _ in range(self.blind_samples)]
+            return sum(vals) / len(vals)
+        return self._reply_one(self._clone(g, tid), tid)
+
     # ------------------------------------------------------------------
     def _leaf_value(self, g, tid: int) -> float:
         t = self._terminal(g, tid)
@@ -209,7 +250,7 @@ class MasterAI(BaseAgent):
         team = g.team_by_tid(tid)
         scored = []
         for a in base_acts:
-            ng = clone_game(g)
+            ng = self._clone(g, tid)
             nt = ng.team_by_tid(tid)
             if not execute_action(ng, nt, a):
                 continue
@@ -227,7 +268,7 @@ class MasterAI(BaseAgent):
                 if u == a0.use_energy:
                     continue
                 a = replace(a0, use_energy=u)
-                ng = clone_game(g)
+                ng = self._clone(g, tid)
                 nt = ng.team_by_tid(tid)
                 if not execute_action(ng, nt, a):
                     continue
@@ -266,7 +307,7 @@ class MasterAI(BaseAgent):
                         nxt.append((v, seq + [a], ng))
                     continue
                 for a in cands:
-                    ng = clone_game(st)
+                    ng = self._clone(st, tid)
                     nt = ng.team_by_tid(tid)
                     if not execute_action(ng, nt, a):
                         continue

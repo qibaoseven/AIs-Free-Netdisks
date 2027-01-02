@@ -1,23 +1,13 @@
 #!/usr/bin/env python3
-"""星穹牌局 · 贫穷变体 自博弈（Self-Play）强化学习 —— PyTorch + Apple MPS。
+"""星穹牌局 ·「普通 AI（神经网络 nn）」自博弈（Self-Play）强化学习 —— PyTorch + Apple MPS。
 
-思路（承接 BC）：
-  1. 初始权重 = 之前 10k 步 BC（行为克隆）训出来的 ActionScorerV2（ci-output-train 的 ckpt）。
-  2. 自博弈采样：每局 2–4 人（贫穷变体 poverty），每个座位都是 Learner（同一套权重），
-     按温度 softmax 采样 + ε 随机探索走子；同时记录每一步的决策（状态 1148 维、手牌 20×12、
-     候选动作 [K,22]+角色索引、所选下标、座位号）。
-  3. 策略梯度（REINFORCE + 价值基线）：
-       终局赢家座位 return=1，其余=0；adv = return − V(s)（stop-grad）
-       L_pi = −E[ log π(a|s) · adv ]， L_v = E[(V(s) − return)^2]， −ent_coef · H(π)
-     每次更新再叠一份 BC 锚定损失（--bc-coef），防止自博弈跑偏、保住底子。
-     超时平局（没分出胜负）的局直接丢弃，不产生梯度。
-  4. 评估：定期用贪心策略 1v1 打基准（默认 strong、greedy），记录胜率。
-  5. 进度：每 --ckpt-every 局存一个 float16 ckpt（ckpt_step_XXXXXX.pt，XXXXXX=累计自博弈局数），
-     连同 progress.json / selfplay.log 推送到 GitHub 分支（--upload-branch）。
-
-用法（本地小跑验证）：
-    python3 ci/train-mps/selfplay_mps.py --init ckpt.pt --bc-data ci/train-mps/data \\
-        --out /tmp/sp_out --minutes 1 --device cpu
+- 从一开始自训练（--init fresh）：随机初始化 ActionScorerV2，纯自博弈 RL，无 BC 锚定、无旧权重。
+- 公平盲模式：特征一律用 FeatureSpec(blind=True)——只看自己的手牌 + 公开信息（各家手牌张数/护盾/
+  行动值/效果/存活），看不到对手手牌内容、牌堆顺序和真实骰子。
+- 按步数训练（--steps N）：1 步 = 1 次 optimizer.step（batch = --batch 条决策），步数到就停；
+  --minutes 只是可选的保险上限（默认 0 = 不限时间）。
+- 产物：--out 目录 ckpts/ckpt_step_XXXXXX.pt（每 --ckpt-every 步一个，外加 selfplay_best.pt），
+  progress.json / selfplay.log，随 --upload-branch 推到 GitHub 分支。
 """
 from __future__ import annotations
 
@@ -185,15 +175,23 @@ class SelfPlayTrainer:
 
         self.args = args
         self.device = device
-        self.spec = FeatureSpec(get_assets(), max_teams=args.n_teams)
+        # 公平：普通 AI 也只看得见公开信息（blind=True），训练/推理同一套特征
+        self.spec = FeatureSpec(get_assets(), max_teams=args.n_teams, blind=True)
 
-        ck = torch.load(args.init, map_location="cpu", weights_only=False)
-        cfg = dict(ck["cfg"])
-        cfg.pop("arch", None)
-        self.cfg = cfg
-        self.model = ActionScorerV2(**cfg).to(device)
-        sd = {k: (v.float() if v.is_floating_point() else v) for k, v in ck["state_dict"].items()}
-        self.model.load_state_dict(sd, strict=True)
+        fresh = str(args.init).strip().lower() in ("", "fresh", "none", "random", "scratch")
+        if fresh:
+            cfg = dict(state_dim=self.spec.state_dim, act_dim=self.spec.act_dim, n_chars=self.spec.n_chars,
+                       d=args.d, layers=args.layers, hidden=args.hidden, heads=args.heads, n_teams=args.n_teams)
+            self.cfg = cfg
+            self.model = ActionScorerV2(**cfg).to(device)   # 随机初始化，从头自训练
+        else:
+            ck = torch.load(args.init, map_location="cpu", weights_only=False)
+            cfg = dict(ck["cfg"])
+            cfg.pop("arch", None)
+            self.cfg = cfg
+            self.model = ActionScorerV2(**cfg).to(device)
+            sd = {k: (v.float() if v.is_floating_point() else v) for k, v in ck["state_dict"].items()}
+            self.model.load_state_dict(sd, strict=True)
         self.model.train()
 
         self.opt = torch.optim.AdamW(self.model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
@@ -349,32 +347,38 @@ class SelfPlayTrainer:
 
 # ----------------------------------------------------------------------
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="贫穷变体 自博弈 RL（PyTorch / MPS）")
-    ap.add_argument("--init", required=True, help="BC 初始 ckpt（ActionScorerV2，arch=2）")
-    ap.add_argument("--bc-data", default=str(HERE / "data"), help="BC 锚定 npz 目录")
+    ap = argparse.ArgumentParser(description="贫穷变体 自博弈 RL（PyTorch / MPS）· 从头自训练 · 按步数")
+    ap.add_argument("--init", default="fresh", help="初始权重：fresh=随机初始化从头自训练；也可以给某个 ckpt 路径续训")
+    ap.add_argument("--bc-data", default=str(HERE / "data"), help="BC 锚定 npz 目录（bc-coef=0 时不用）")
     ap.add_argument("--out", default="selfplay-out")
-    ap.add_argument("--minutes", type=float, default=60.0, help="时间预算（分钟）")
-    ap.add_argument("--max-games", type=int, default=0, help="局数上限（0=只看时间）")
+    ap.add_argument("--steps", type=int, default=10000, help="总共训练多少步（1 步 = 1 次 optimizer.step），到步数就停")
+    ap.add_argument("--batch", type=int, default=64, help="每步用多少条决策（超出的局内决策拆成多步）")
+    ap.add_argument("--minutes", type=float, default=0.0, help="保险用时间上限（分钟）；0 = 不限时间，只按步数停")
+    ap.add_argument("--max-games", type=int, default=0, help="局数上限（0=不限）")
     ap.add_argument("--teams", default="2-4", help="每局人数范围，如 2-4")
     ap.add_argument("--self-prob", type=float, default=1.0, help="每个座位坐 Learner 的概率（1=纯自博弈）")
     ap.add_argument("--eps", type=float, default=0.05, help="探索：ε 均匀随机概率")
     ap.add_argument("--temp", type=float, default=1.0, help="探索：softmax 采样温度（0=贪心）")
     ap.add_argument("--turns-per-player", type=int, default=80, help="每局回合上限倍数（max_turns = max(300, 该值×人数)）")
-    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--value-coef", type=float, default=0.5)
     ap.add_argument("--ent-coef", type=float, default=0.02)
     ap.add_argument("--grad-clip", type=float, default=1.0)
-    ap.add_argument("--bc-coef", type=float, default=0.2, help="BC 锚定损失系数（0=关闭）")
+    ap.add_argument("--bc-coef", type=float, default=0.0, help="BC 锚定损失系数（默认 0 = 不锚定任何旧数据/旧权重）")
     ap.add_argument("--bc-batch", type=int, default=128)
-    ap.add_argument("--update-every", type=int, default=1, help="每 N 局更新一次")
-    ap.add_argument("--update-chunk", type=int, default=32, help="每次更新分块大小（控显存）")
+    ap.add_argument("--update-chunk", type=int, default=32, help="一次 optimizer.step 内部梯度累积的每块条数（控显存）")
     ap.add_argument("--replay-games", type=int, default=40)
-    ap.add_argument("--replay-sample", type=int, default=128, help="每次更新从旧局再抽多少条决策")
+    ap.add_argument("--replay-sample", type=int, default=64, help="每次更新从旧局再抽多少条决策")
     ap.add_argument("--eval-opponents", default="strong,greedy")
-    ap.add_argument("--eval-every", type=int, default=150, help="每 N 局评估一次")
+    ap.add_argument("--eval-every", type=int, default=1000, help="每多少步评估一次")
     ap.add_argument("--eval-games", type=int, default=4, help="每个基准打几局（先后手轮换）")
-    ap.add_argument("--ckpt-every", type=int, default=150, help="每 N 局存 ckpt 并上传")
+    ap.add_argument("--ckpt-every", type=int, default=500, help="每多少步存 ckpt 并上传")
+    ap.add_argument("--log-every", type=int, default=100, help="每多少步打一条日志")
+    ap.add_argument("--d", type=int, default=384)
+    ap.add_argument("--layers", type=int, default=4)
+    ap.add_argument("--hidden", type=int, default=384)
+    ap.add_argument("--heads", type=int, default=8)
     ap.add_argument("--n-teams", type=int, default=12)
     ap.add_argument("--upload-branch", default="")
     ap.add_argument("--device", default="auto", choices=["auto", "mps", "cpu"])
@@ -407,19 +411,21 @@ def main(argv=None) -> int:
     trainer = SelfPlayTrainer(args, device)
     n_params = trainer.model.n_params()
     log(f"[模型] ActionScorerV2 {trainer.cfg}  参数 {n_params:,}  init={args.init}")
-    log(f"[设置] 时间预算 {args.minutes} 分钟  人数 {args.tmin}-{args.tmax}  self_prob={args.self_prob}  "
-        f"eps={args.eps}  temp={args.temp}  lr={args.lr}  bc_coef={args.bc_coef}  "
-        f"bc样本={trainer.bc_n}  update_every={args.update_every}  ckpt_every={args.ckpt_every}")
+    log(f"[设置] 步数目标 {args.steps} 步  batch={args.batch}  保险时间上限={args.minutes or '不限'}min  "
+        f"人数 {args.tmin}-{args.tmax}  self_prob={args.self_prob}  eps={args.eps}  temp={args.temp}  "
+        f"lr={args.lr}  bc_coef={args.bc_coef}  bc样本={trainer.bc_n}  ckpt_every={args.ckpt_every}步  "
+        f"公平盲模式=ON")
 
     uploader = Uploader(out, args.upload_branch)
     progress = {
         "status": "running", "device": device, "torch": torch.__version__, "params": n_params,
-        "cfg": trainer.cfg, "init": args.init, "minutes_budget": args.minutes,
+        "cfg": trainer.cfg, "init": args.init, "blind": True, "steps_target": args.steps, "steps": 0,
+        "batch": args.batch, "minutes_budget": args.minutes or None,
         "teams": f"{args.tmin}-{args.tmax}", "self_prob": args.self_prob,
         "lr": args.lr, "bc_coef": args.bc_coef, "ckpt_every": args.ckpt_every,
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "games": 0, "decisions": 0, "timeouts": 0, "elapsed_sec": 0.0, "games_per_min": 0.0,
-        "selfplay_winrate": None, "loss": None, "eval": None, "best_strong": None,
+        "steps_per_min": 0.0, "selfplay_winrate": None, "loss": None, "eval": None, "best_score": None,
     }
     (out / "progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -427,112 +433,122 @@ def main(argv=None) -> int:
     replay: deque[list[dict]] = deque(maxlen=max(1, args.replay_games))
     t0 = time.time()
     gi = 0
+    steps = 0
     total_dec = 0
     n_timeouts = 0
     win_w = win_g = 0
     loss_ema = None
-    best_strong = -1.0
+    best_score = -1.0
     last_eval = None
 
-    while True:
-        el_min = (time.time() - t0) / 60.0
-        if args.minutes and el_min >= args.minutes:
-            log(f"[stop] 时间预算 {args.minutes} 分钟到（已打 {gi} 局）")
-            break
+    def eval_and_save(tag: str, eval_seed: int):
+        nonlocal last_eval, best_score
+        if not (args.eval_opponents and args.eval_games > 0):
+            return
+        ev = trainer.evaluate(seed0=eval_seed, games_per_opp=args.eval_games)
+        last_eval = ev
+        el = time.time() - t0
+        log(f"[eval] {tag}（{el / 60:.1f}min）  " +
+            " ".join(f"{o}={ev[o]:.0%}" for o in args.eval_opponents) +
+            f"  score={ev['score']:.3f}  loss={loss_ema}")
+        if ev["score"] >= best_score:
+            best_score = ev["score"]
+            trainer.save(out / "ckpts" / "selfplay_best.pt",
+                         {"steps": steps, "games": gi, "eval": ev, "params": n_params, "init": args.init})
+        progress.update({"games": gi, "steps": steps, "elapsed_sec": round(time.time() - t0, 1),
+                         "eval": {k: round(v, 4) for k, v in ev.items()},
+                         "best_score": round(best_score, 4)})
+        (out / "progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
+        if uploader.enabled:
+            uploader.push(f"selfplay: eval@{steps} steps  " + " ".join(f"{o}={ev[o]:.0%}" for o in args.eval_opponents))
+
+    def save_ckpt(tag: str = ""):
+        el = time.time() - t0
+        progress.update({
+            "games": gi, "steps": steps, "decisions": total_dec, "timeouts": n_timeouts,
+            "elapsed_sec": round(el, 1), "games_per_min": round(gi / max(el / 60.0, 1e-9), 2),
+            "steps_per_min": round(steps / max(el / 60.0, 1e-9), 2),
+            "selfplay_winrate": round(win_w / max(1, win_g), 4),
+            "loss": round(loss_ema, 4) if loss_ema is not None else None,
+            "eval": ({k: round(v, 4) for k, v in last_eval.items()} if last_eval else None),
+            "best_score": round(best_score, 4) if best_score >= 0 else None,
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        })
+        ckpt_path = out / "ckpts" / f"ckpt_step_{steps:06d}.pt"
+        trainer.save(ckpt_path, dict(progress, fp16=True))
+        (out / "progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
+        mb = ckpt_path.stat().st_size / 1e6
+        log(f"[ckpt] {steps}/{args.steps} 步 → {ckpt_path.name}（{mb:.1f} MB, fp16）  "
+            f"{progress['steps_per_min']} 步/min  已用 {el:.0f}s  loss={progress['loss']} {tag}")
+        if uploader.enabled:
+            uploader.push(f"selfplay: {steps}/{args.steps} steps  loss={progress['loss']}  "
+                          f"eval={last_eval}  {progress['steps_per_min']} steps/min")
+
+    def budget_left() -> bool:
+        if args.steps and steps >= args.steps:
+            return False
+        if args.minutes and (time.time() - t0) / 60.0 >= args.minutes:
+            log(f"[stop] 保险时间上限 {args.minutes} 分钟到（已打 {gi} 局，{steps}/{args.steps} 步）")
+            return False
         if args.max_games and gi >= args.max_games:
-            break
+            return False
+        return True
+
+    while budget_left():
         gi += 1
         records, n_learner, learner_won, timeout = trainer.selfplay_game(rng, seed=args.seed * 1000003 + gi)
         if timeout:
             n_timeouts += 1
-        if records:
-            replay.append(records)
-            total_dec += len(records)
-            win_g += 1
-            win_w += 1 if learner_won else 0
+        if not records:
+            continue
+        total_dec += len(records)
+        win_g += 1
+        win_w += 1 if learner_won else 0
 
-        if gi % max(1, args.update_every) == 0 and replay:
-            batch_recs = [r for g in list(replay)[-args.update_every:] for r in g]
-            older = list(replay)[:-args.update_every]
-            if older and args.replay_sample > 0:
-                pool = [r for g in older for r in g]
-                k = min(args.replay_sample, len(pool))
-                batch_recs = batch_recs + rng.sample(pool, k)
-            if batch_recs:
-                st = trainer.update(batch_recs)
-                loss_ema = st["loss"] if loss_ema is None else 0.98 * loss_ema + 0.02 * st["loss"]
+        # 这一步的训练样本 = 本局决策 + 从旧局回放池抽 --replay-sample 条，打乱后按 --batch 拆成若干步
+        batch_recs = list(records)
+        older = [r for g in replay for r in g]
+        if older and args.replay_sample > 0:
+            k = min(args.replay_sample, len(older))
+            batch_recs += rng.sample(older, k)
+        replay.append(records)
+        rng.shuffle(batch_recs)
 
-        # ---- 评估 ----
-        if args.eval_every and gi % args.eval_every == 0 and args.eval_opponents and args.eval_games > 0:
-            ev = trainer.evaluate(seed0=args.seed + 1000 + gi, games_per_opp=args.eval_games)
-            last_eval = ev
-            log(f"[eval] 第 {gi} 局后（{el_min:.1f}min）  " +
-                " ".join(f"{o}={ev[o]:.0%}" for o in args.eval_opponents) +
-                f"  score={ev['score']:.3f}  loss={loss_ema}")
-            if ev.get("strong", 0.0) > best_strong:
-                best_strong = ev.get("strong", 0.0)
-                trainer.save(out / "ckpts" / "selfplay_best.pt",
-                             {"games": gi, "eval": ev, "params": n_params, "init": args.init})
-            # 评估也顺带把进度推上去
-            progress.update({"games": gi, "elapsed_sec": round(time.time() - t0, 1),
-                             "eval": {k: round(v, 4) for k, v in ev.items()}})
-            (out / "progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
-            if uploader.enabled:
-                uploader.push(f"selfplay: eval@{gi} games  " + " ".join(f"{o}={ev[o]:.0%}" for o in args.eval_opponents))
-
-        # ---- 存 ckpt / 进度 / 上传 ----
-        if args.ckpt_every and gi % args.ckpt_every == 0:
-            el = time.time() - t0
-            progress.update({
-                "games": gi, "decisions": total_dec, "timeouts": n_timeouts,
-                "elapsed_sec": round(el, 1), "games_per_min": round(gi / (el / 60.0), 2),
-                "selfplay_winrate": round(win_w / max(1, win_g), 4),
-                "loss": round(loss_ema, 4) if loss_ema is not None else None,
-                "eval": ({k: round(v, 4) for k, v in last_eval.items()} if last_eval else None),
-                "best_strong": round(best_strong, 4) if best_strong >= 0 else None,
-                "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            })
-            ckpt_path = out / "ckpts" / f"ckpt_step_{gi:06d}.pt"
-            trainer.save(ckpt_path, dict(progress, fp16=True))
-            (out / "progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
-            mb = ckpt_path.stat().st_size / 1e6
-            log(f"[ckpt] 第 {gi} 局 → {ckpt_path.name}（{mb:.1f} MB, fp16）  {progress['games_per_min']} 局/min  "
-                f"已用 {el:.0f}s  loss={progress['loss']}")
-            if uploader.enabled:
-                uploader.push(f"selfplay: {gi} games  loss={progress['loss']}  "
-                              f"eval={last_eval}  {progress['games_per_min']} games/min")
-
-        if gi % 10 == 0 or gi == 1:
-            el = time.time() - t0
-            log(f"[game {gi}] {el / max(1, gi):.2f}s/局  自博弈胜率={win_w / max(1, win_g):.0%}  "
-                f"决策/局≈{total_dec / max(1, gi):.1f}  超时={n_timeouts}  loss={loss_ema}  "
-                f"已用 {el / 60:.1f}min")
+        for off in range(0, len(batch_recs), max(1, args.batch)):
+            if not budget_left():
+                break
+            st = trainer.update(batch_recs[off:off + args.batch])
+            steps += 1
+            loss_ema = st["loss"] if loss_ema is None else 0.98 * loss_ema + 0.02 * st["loss"]
+            if args.log_every and steps % args.log_every == 0:
+                el = time.time() - t0
+                log(f"[step {steps}/{args.steps}] {steps / max(el / 60.0, 1e-9):.1f} 步/min  已打 {gi} 局  "
+                    f"决策/局≈{total_dec / max(1, gi):.1f}  超时={n_timeouts}  loss={loss_ema}  已用 {el / 60:.1f}min")
+            if args.eval_every and steps % args.eval_every == 0:
+                eval_and_save(f"{steps} 步后", args.seed + 1000 + steps)
+            if args.ckpt_every and steps % args.ckpt_every == 0:
+                save_ckpt()
 
     # ---- 收尾 ----
     el = time.time() - t0
-    if args.eval_games > 0 and args.eval_opponents and gi > 0:
-        ev = trainer.evaluate(seed0=args.seed + 99999, games_per_opp=args.eval_games)
-        last_eval = ev
-        log(f"[eval-final] 第 {gi} 局后  " + " ".join(f"{o}={ev[o]:.0%}" for o in args.eval_opponents) +
-            f"  score={ev['score']:.3f}")
-        if ev.get("strong", 0.0) > best_strong:
-            best_strong = ev.get("strong", 0.0)
-            trainer.save(out / "ckpts" / "selfplay_best.pt", {"games": gi, "eval": ev, "params": n_params, "init": args.init})
+    if steps > 0:
+        eval_and_save("最终评估", args.seed + 99999)
     progress.update({
-        "status": "done", "games": gi, "decisions": total_dec, "timeouts": n_timeouts,
+        "status": "done", "games": gi, "steps": steps, "decisions": total_dec, "timeouts": n_timeouts,
         "elapsed_sec": round(el, 1), "games_per_min": round(gi / max(el / 60.0, 1e-9), 2),
+        "steps_per_min": round(steps / max(el / 60.0, 1e-9), 2),
         "selfplay_winrate": round(win_w / max(1, win_g), 4),
         "loss": round(loss_ema, 4) if loss_ema is not None else None,
         "eval": ({k: round(v, 4) for k, v in last_eval.items()} if last_eval else None),
-        "best_strong": round(best_strong, 4) if best_strong >= 0 else None,
+        "best_score": round(best_score, 4) if best_score >= 0 else None,
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     })
-    trainer.save(out / "ckpts" / f"ckpt_step_{gi:06d}.pt", dict(progress, fp16=True))
+    trainer.save(out / "ckpts" / f"ckpt_step_{steps:06d}.pt", dict(progress, fp16=True))
     (out / "progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
-    log(f"[完成] 共 {gi} 局（超时 {n_timeouts}），{total_dec} 条决策，用时 {el / 60:.1f} 分钟，"
-        f"{progress['games_per_min']} 局/min  最终 eval={last_eval}")
+    log(f"[完成] 共 {steps}/{args.steps} 步、{gi} 局（超时 {n_timeouts}），{total_dec} 条决策，"
+        f"用时 {el / 60:.1f} 分钟，{progress['steps_per_min']} 步/min  最终 eval={last_eval}")
     if uploader.enabled:
-        uploader.push(f"selfplay: DONE {gi} games  {el / 60:.1f} min  eval={last_eval}")
+        uploader.push(f"selfplay: DONE {steps}/{args.steps} steps  {el / 60:.1f} min  eval={last_eval}")
     log_f.close()
     return 0
 

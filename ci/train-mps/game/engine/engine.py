@@ -19,6 +19,13 @@ from .ui import BaseUI, SilentUI
 PHASE_PLAYER = "player"
 PHASE_END = "end"
 
+# 「黄金裔」：昔涟被动的额外碎片判定（全部黄金裔 + 记忆主；含昔涟自己）
+HEIRS = frozenset({
+    "aglaea", "tribbie", "mydei", "castorice", "anaxa", "hyacine", "cipher",
+    "phainon", "cerydra", "hysilens", "evernight", "dan_heng_ter", "cyrene",
+    "trail_mem",
+})
+
 
 class CastContext:
     """一次技能/被动执行期间的 VM host，实现 SKL-32 的 host 协议。"""
@@ -177,11 +184,14 @@ class Game:
         self.winner: Team | None = None
         self.duel: dict | None = None
         self.turn_serial = 0
+        self.av_clock = 0.0          # 累计流逝的行动值：每 100 行动值 = 1 轮
         self.log: list[str] = []
         self._extra_ready: list[Team] = []
+        self._nested_stack: list[dict] = []      # 嵌入当前回合的「额外回合」保存的原回合状态（刻律德菈）
+        self._nested_depth = 0
         self._draw_guard = 0
         self.season_id = seasons.SEASON_ID
-        self.season_mechanic = seasons.MECHANIC
+        self.season_mechanic = seasons.MECHANIC if self.variant.gamble else None
         self.controllers: dict = {}   # tid -> callable(game, team)，非人类队伍的行动控制器（默认空 = 不行动）
         self.turn_hooks: dict = {}    # tid -> callable(game, team)，托管给外部（GUI）开回合：hook 自己负责何时 end_turn
         self.human_tids = set(human_tids) if human_tids is not None else {0}
@@ -461,7 +471,7 @@ class Game:
         stack_max = int(meta.get("stack_max", 0) or 0)
         av_left = None
         if meta.get("av"):
-            av_left = 256.0 if key == "BURN_FULL" else (240.0 if key == "LIAOLUAN" else 999.0)
+            av_left = float(meta.get("av_start", 256.0 if key == "BURN_FULL" else (240.0 if key == "LIAOLUAN" else 999.0)))
             duration = -1
         if stack_mode == "refresh" and existing:
             e = existing[0]
@@ -483,14 +493,13 @@ class Game:
         return eff
 
     def hit_check(self, ctx: CastContext, target: Team, meta: dict) -> bool:
-        # 卡芙卡被动：60% 概率免疫负面效果，触发加 20% 能量
+        # 卡芙卡被动：必定免疫负面效果，并回 20 点能量
         if meta.get("kind") == "debuff":
             for c in target.hand:
                 if c.key == "kafka" and self._card_has_passive(c, "kafka_immune"):
-                    if self.rng.randrange(1000) < 600:
-                        c.energy = min(self.energy_cap(c), c.energy + 20)
-                        self.ui.say(f"  🛡 卡芙卡免疫了负面效果并 +20% 能量")
-                        return False
+                    c.energy = min(self.energy_cap(c), c.energy + 20)
+                    self.ui.say(f"  🛡 卡芙卡免疫了负面效果并 +20% 能量")
+                    return False
         base = int(meta.get("base_prob", 100))
         hit = ctx.team.effect_sum("HIT_UP")
         res = target.effect_sum("RES_UP")
@@ -607,9 +616,15 @@ class Game:
             return 0
         src = ctx.team
         caster = ctx.caster
-        m, n, k = max(0, int(m)), max(0, int(n)), max(0, int(k))
+        mi, ni, ki = int(m), int(n), int(k)
+        heals = [-x if x < 0 else 0 for x in (mi, ni, ki)]   # 负段 = 反向给目标随机补牌
+        m, n, k = max(0, mi), max(0, ni), max(0, ki)
         base_total = m + n + k
         if base_total <= 0:
+            for h in heals:
+                if h > 0:
+                    self.draw_cards(tgt, h)
+                    self.ui.say(f"  ✚ {tgt.name} 被补回 {h} 张牌")
             return 0
 
         modified = ctx.kind in ("basic", "enhanced_basic", "skill", "enhanced_skill", "ult", "auto")
@@ -645,6 +660,10 @@ class Game:
                 m, n, k = self._scale_digits(m, n, k, rem)
 
         removed_cards: list[Card] = []
+        for h in heals:
+            if h > 0:
+                self.draw_cards(tgt, h)
+                self.ui.say(f"  ✚ {tgt.name} 被补回 {h} 张牌")
         # m：系统随机弃
         cnt = min(m, len(tgt.hand))
         if cnt > 0:
@@ -709,9 +728,33 @@ class Game:
     # ==================================================================
     # 死亡 / 胜负
     # ==================================================================
+    def _try_bailu_revive(self, dead: Team) -> bool:
+        """白露：作为手牌在场时，复活首个阵亡的队伍；随后把所有白露移出游戏（手牌/牌堆/弃牌堆）。"""
+        for holder in list(self.teams):
+            for c in list(holder.hand):
+                kit = self.assets.kit(c.key)
+                if not any(p.get("trigger") == "on_team_death" for p in kit.get("passives", [])):
+                    continue
+                n = 10 if dead is holder else 7
+                for t in self.teams:
+                    t.hand[:] = [x for x in t.hand if x.key != "bailu"]
+                    t.limbo[:] = [x for x in t.limbo if x.key != "bailu"]
+                    t.limbo_return[:] = [x for x in t.limbo_return if x.key != "bailu"]
+                self.deck[:] = [x for x in self.deck if x.key != "bailu"]
+                self.discard_pile[:] = [x for x in self.discard_pile if x.key != "bailu"]
+                dead.alive = True
+                dead.av = dead.action_value()
+                self.draw_cards(dead, n, silent=False)
+                self.ui.say(f"  ✨ 白露在 {holder.name} 手牌中触发：复活 {dead.name}（获得 {n} 张牌），白露移出游戏")
+                return True
+        return False
+
     def _handle_death(self, tgt: Team, killer_team: Team | None = None,
                       killer_card: Card | None = None, removed_cards: list[Card] | None = None) -> None:
         if not tgt.alive:
+            return
+        # 白露：手牌在场时复活首个阵亡队伍
+        if self._try_bailu_revive(tgt):
             return
         # 不死徒：复活一次
         if removed_cards:
@@ -725,6 +768,8 @@ class Game:
                     self.draw_cards(tgt, int(kit["revive"]), silent=False)
                     self.ui.say(f"  ♻ {tgt.name} 的 {c.name} 触发「复活」！")
                     return
+        # 吉尔伽美什：场上任意队伍死亡时，随机获取其 20% 手牌（遗牌）
+        self._gilgamesh_on_death(tgt, removed_cards)
         # 正常死亡
         tgt.alive = False
         for c in tgt.hand:
@@ -777,6 +822,38 @@ class Game:
 
         self._check_game_over()
 
+    def _gilgamesh_on_death(self, dead: Team, removed_cards: list[Card] | None = None) -> None:
+        """吉尔伽美什被动：任意队伍死亡时，随机获取其 20% 手牌。
+
+        死者阵亡时手牌通常已清空，可拿的「遗牌」= 仍在其手里的牌 + 本次致死被弃进弃牌堆的牌。
+        """
+        pool = list(dead.hand) + [c for c in (removed_cards or []) if c in self.discard_pile]
+        if not pool:
+            return
+        k = len(pool) // 5
+        if k <= 0:
+            return
+        for holder in self.teams:
+            if not holder.alive or holder is dead:
+                continue
+            if not any(c.key == "gilgamesh" and self._card_has_passive(c, "on_any_death") for c in holder.hand):
+                continue
+            avail = [c for c in pool if c in dead.hand or c in self.discard_pile]
+            if not avail:
+                break
+            pick = self.rng.sample(avail, min(k, len(avail)))
+            got = []
+            for c in pick:
+                if c in dead.hand:
+                    dead.hand.remove(c)
+                elif c in self.discard_pile:
+                    self.discard_pile.remove(c)
+                holder.hand.append(c)
+                got.append(c)
+            if got:
+                self.on_team_gain_cards(holder, got)
+                self.ui.say(f"  👑 吉尔伽美什从 {dead.name} 的遗牌中随机获取 {len(got)} 张（20%）")
+
     def _check_game_over(self) -> None:
         alive = [t for t in self.teams if t.alive]
         if len(alive) <= 1:
@@ -823,6 +900,22 @@ class Game:
                 self.on_team_gain_cards(tgt, got)
         elif key == "ENERGY_UP":
             caster.energy = min(self.energy_cap(caster), caster.energy + data)
+        elif key == "BS_DRAW5":
+            # 黑天鹅：回合开始额外摸 1 张；五星保留，非五星弃掉重摸，直到摸到五星
+            guard = 0
+            while guard < 500:
+                guard += 1
+                self._ensure_deck()
+                if not self.deck:
+                    break
+                c = self.deck.pop()
+                if c.stars >= 5:
+                    tgt.hand.append(c)
+                    self.on_team_gain_cards(tgt, [c])
+                    self.ui.say(f"  🦢 {tgt.name} 占卜：摸到五星 {c.name}，保留")
+                    break
+                self.discard_pile.append(c)
+                self.ui.say(f"  🦢 {tgt.name} 占卜：摸到 {c.name}（{c.stars}★），弃掉重摸")
         elif key == "MUTATE":
             meta = self.assets.effect_meta_by_key(key)
             if not self.hit_check(ctx, tgt, meta):
@@ -909,8 +1002,8 @@ class Game:
                 if stacks <= 0:
                     continue
                 ctx_atk = CastContext(self, src, caster, "ult", targets=[t])
-                before_alive = t.alive
-                self.apply_packet(ctx_atk, t, 0, 2 * stacks, 1)
+                # −⌊N/2⌋+0+N：负段给其随机补牌，再盲拿 N 张
+                self.apply_packet(ctx_atk, t, -(stacks // 2), 0, stacks, pierce=True)
                 self.draw_cards(src, 1)
         elif key == "SW999_ULT":
             n = int(len(src.hand) * 0.6)
@@ -1021,6 +1114,47 @@ class Game:
                 ctx_atk = CastContext(self, src, caster, "ult", targets=[t])
                 self.ui.say(f"  💎 宝石轰炸：对 {t.name} 2+0+0")
                 self.apply_packet(ctx_atk, t, 2, 0, 0)
+        elif key == "RIN_BOUNCE":
+            n = int(data)
+            if n <= 0:
+                return
+            acc: dict[int, list[float]] = {}
+            for _ in range(n):
+                enemies = [t for t in self.alive_enemies(src) if t.alive]
+                if not enemies:
+                    break
+                t = self.rng.choice(enemies)
+                a = acc.setdefault(t.tid, [0.0, 0.0])
+                a[0] += 0.3 + 0.0
+                a[1] += 0.1
+            for tid, (mf, kf) in acc.items():
+                t = self.team_by_tid(tid)
+                if not (t and t.alive):
+                    continue
+                total = int(math.ceil(mf + kf - 1e-9))
+                if total <= 0:
+                    continue
+                m_int = min(total, int(round(total * 0.75)))
+                k_int = total - m_int
+                ctx_atk = CastContext(self, src, caster, ctx.kind, targets=[t])
+                self.apply_packet(ctx_atk, t, m_int, 0, k_int)
+        elif key == "RIN_ULT":
+            t1 = ctx.targets[0] if ctx.targets else None
+            if t1 is not None and t1.alive:
+                ctx_atk = CastContext(self, src, caster, "ult", targets=[t1])
+                self.apply_packet(ctx_atk, t1, 0, 4, 1)
+            for t in list(self.alive_enemies(src)):
+                if t is t1 or not t.alive:
+                    continue
+                ctx_atk = CastContext(self, src, caster, "ult", targets=[t])
+                self.apply_packet(ctx_atk, t, 0, 0, 1)
+        elif key == "GIL_EXTRA":
+            if any(c.key == "saber" for c in src.hand):
+                for t in list(ctx.targets):
+                    if t is not None and t.alive:
+                        ctx_atk = CastContext(self, src, caster, ctx.kind, targets=[t])
+                        self.ui.say(f"  👑 Saber 在场：额外对 {t.name} 造成 2+0+1")
+                        self.apply_packet(ctx_atk, t, 2, 0, 1)
         elif key == "TEAM_ENERGY":
             if tgt.alive:
                 for c in tgt.hand:
@@ -1127,6 +1261,24 @@ class Game:
                     self.run_impl(team, c, p["impl"], [], args or [], kind="passive",
                                   inputs_extra=inputs_extra)
 
+    def current_round(self) -> int:
+        """轮次：每 100 行动值算一轮（从 0 开始）。"""
+        return int(self.av_clock // 100 + 1e-9)
+
+    def _trigger_other_turn_start(self, cur_team: Team) -> None:
+        """其他队伍回合开始时，触发其手牌里带 other_turn_start 的被动（翡翠）。"""
+        rnd = self.current_round()
+        for t in self.teams:
+            if t is cur_team or not t.alive:
+                continue
+            for c in list(t.hand):
+                if c not in t.hand:
+                    continue
+                kit = self.assets.kit(c.key)
+                for p in kit.get("passives", []):
+                    if p.get("trigger") == "other_turn_start" and p.get("impl"):
+                        self.run_impl(t, c, p["impl"], [], [rnd], kind="passive")
+
     def _tick_turn_start_effects(self, team: Team) -> None:
         # 卡芙卡 雷持续伤害
         for e in list(team.effects):
@@ -1178,22 +1330,22 @@ class Game:
             self.run_impl(team, c, auto["impl"], [tgt], [], kind="auto")
 
     # ------------------------------------------------------------------
-    def skill_options(self, team: Team, card: Card) -> list[tuple[str, dict]]:
-        """返回该角色当前可用的 (skill_name, def) 列表（仅战绩类，不含普攻/终结技）。"""
+    def skill_options(self, team: Team, card: Card, recast: bool = False) -> list[tuple[str, dict]]:
+        """返回该角色当前可用的 (skill_name, def) 列表（仅战绩类，不含普攻/终结技）。
+
+        recast=True：刻律德菈军工满 6 的「重放一次战绩」——忽略本回合已用次数与冷却。
+        """
         kit = self.assets.kit(card.key)
         skills = kit.get("skills", {})
         out: list[tuple[str, dict]] = []
         if team.has_effect("LOCK5") and card.stars >= 5:
             return out
-        limit = 1
         for name, sd in skills.items():
             if sd.get("kind") not in ("skill", "enhanced_skill"):
                 continue
-            if sd.get("requires_effect") and not team.has_effect(sd["requires_effect"]):
+            if not self._req_ok(team, sd):
                 continue
-            if sd.get("requires_effect_count") is not None:
-                pass
-            if card.cooldowns.get(name, 0) > 0:
+            if not recast and card.cooldowns.get(name, 0) > 0:
                 continue
             cost = sd.get("sp_cost", 1)
             min_cost = min(cost) if isinstance(cost, list) else cost
@@ -1202,9 +1354,21 @@ class Game:
             uses = int(sd.get("uses_per_turn", 1))
             if team.has_effect("FORM") and card.key == "silverwolf999" and self._form_tier(team) >= 2 and name == "skill":
                 uses = 3
-            if card.skill_used >= uses:
+            if not recast and card.skill_used >= uses:
                 continue
             out.append((name, sd))
+        return out
+
+    def recast_options(self, team: Team) -> list[tuple[Card, str, dict]]:
+        """刻律德菈被动：军工=6 时，可让本回合已使用过战绩的己方角色重放一次战绩。"""
+        if team.effect_sum("JUNGONG") < 6:
+            return []
+        out: list[tuple[Card, str, dict]] = []
+        for c in team.hand:
+            if c.skill_used <= 0:
+                continue
+            for sname, sd in self.skill_options(team, c, recast=True):
+                out.append((c, sname, sd))
         return out
 
     def _form_tier(self, team: Team) -> int:
@@ -1238,6 +1402,12 @@ class Game:
         req = sd.get("requires_effect")
         if req and not team.has_effect(req):
             return False
+        blk = sd.get("blocked_by_effect")
+        if blk and team.has_effect(blk):
+            return False
+        mn = sd.get("requires_effect_min")
+        if mn and team.effect_sum(mn["effect"]) < int(mn["min"]):
+            return False
         return True
 
     def ult_ready(self, team: Team, card: Card) -> bool:
@@ -1246,6 +1416,12 @@ class Game:
             return False
         if team.has_effect("LOCK5") and card.stars >= 5:
             return False
+        blk = sd.get("blocked_by_effect")
+        if blk and team.has_effect(blk):
+            return False
+        first = sd.get("ult_cond_first")
+        if first and int(card.mem[0x7F]) == 0:
+            return team.effect_sum(first["effect"]) >= int(first["min"])
         cond = sd.get("ult_cond")
         if cond:
             return team.effect_sum(cond["effect"]) >= int(cond["min"])
@@ -1263,6 +1439,18 @@ class Game:
         names = [self.team_label(t) for t in enemies]
         idxs = self.ui.ask_targets(names, needs, prompt=f"{team.name} 选择敌方目标")
         return [enemies[i] for i in idxs]
+
+    def choose_any_targets(self, team: Team, needs: int) -> list[Team]:
+        """可以是自己 + 敌方的目标选择（克拉拉战绩）。"""
+        if needs <= 0:
+            return []
+        pool = [team] + self.alive_enemies(team)
+        taunt = self.taunt_source(team)
+        if taunt is not None:
+            pool = [team, taunt]
+        names = [self.team_label(t) for t in pool]
+        idxs = self.ui.ask_targets(names, needs, prompt=f"{team.name} 选择目标（可为自己）")
+        return [pool[i] for i in idxs]
 
     def _alloc_total(self, alloc: dict, team: Team, card: Card, args: list[int]) -> int:
         total = 0
@@ -1390,29 +1578,34 @@ class Game:
         if delta_sp:
             self.trigger_passives(team, "on_sp_change", [delta_sp])
         if team.alive and not self.game_over:
-            self.trigger_passives(team, "on_ally_action", [1])
+            self.trigger_passives(team, "on_ally_action", [1 if card.key in HEIRS else 0])
         return True
 
     def do_skill(self, team: Team, card: Card, skill_name: str = "skill",
                  targets: list[Team] | None = None, args: list[int] | None = None,
-                 use_energy: int = 0) -> bool:
+                 use_energy: int = 0, recast: bool = False) -> bool:
         sd = self.assets.kit(card.key).get("skills", {}).get(skill_name)
         if sd is None:
             return False
         if team.has_effect("LOCK5") and card.stars >= 5:
             return False
-        if sd.get("requires_effect") and not team.has_effect(sd["requires_effect"]):
+        if not self._req_ok(team, sd):
             return False
-        if card.cooldowns.get(skill_name, 0) > 0:
+        if recast and team.effect_sum("JUNGONG") < 6:
+            return False
+        if not recast and card.cooldowns.get(skill_name, 0) > 0:
             return False
         uses = int(sd.get("uses_per_turn", 1))
         if team.has_effect("FORM") and card.key == "silverwolf999" and self._form_tier(team) >= 2 and skill_name == "skill":
             uses = 3
-        if card.skill_used >= uses:
+        if not recast and card.skill_used >= uses:
             return False
         needs = int(sd.get("needs", 1 if sd.get("kind") == "skill" else 0))
         if targets is None:
-            targets = self.choose_enemy_targets(team, needs)
+            if sd.get("target_self"):
+                targets = self.choose_any_targets(team, needs)
+            else:
+                targets = self.choose_enemy_targets(team, needs)
         if needs > 0 and not targets:
             return False
         args = self._resolve_args(team, card, sd, targets or [], args)
@@ -1452,8 +1645,11 @@ class Game:
         delta_sp = team.sp - old_sp
         if delta_sp and team.alive:
             self.trigger_passives(team, "on_sp_change", [delta_sp])
+        if recast and team.alive:
+            team.clear_effects("JUNGONG")
+            self.ui.say("  ⚔ 军工清空（重放战绩）")
         if team.alive and not self.game_over:
-            self.trigger_passives(team, "on_ally_action", [1])
+            self.trigger_passives(team, "on_ally_action", [1 if card.key in HEIRS else 0])
         return True
 
     def do_ult(self, team: Team, card: Card, targets: list[Team] | None = None,
@@ -1468,6 +1664,8 @@ class Game:
             return False
         args = self._resolve_args(team, card, sd, targets or [], args)
         energy_before = card.energy
+        pre_extra_turns = team.extra_turns
+        pre_in_extra_ready = team in self._extra_ready
         self.gain_strange_energy(team)   # 赛季 S-1「赌命」：一次行动 +1
         self._use_strange_energy(team, use_energy)
         self.run_impl(team, card, sd["impl"], targets, args, kind="ult", skill_def=sd)
@@ -1497,7 +1695,105 @@ class Game:
                 self.ui.say(f"  ⛓ {card.name} 与 {partner.name} 触发连携攻击！")
                 self.gain_strange_energy(team)   # 赛季 S-1「赌命」：追加攻击也算一次行动
                 self.run_impl(team, card, chain["impl"], [], [], kind="ult")
+        # 刻律德菈：终结技的额外回合是「嵌在当前回合中间」的——立即完整地打一个额外回合，
+        # 打完回到原回合，原回合已用过的行动额度原样恢复。这里撤销 trm IMM 排队的额外回合，改走嵌套执行。
+        if (card.key == "cerydra" and team.alive and not self.game_over
+                and team.extra_turns > pre_extra_turns):
+            team.extra_turns -= 1
+            if not pre_in_extra_ready and team in self._extra_ready:
+                self._extra_ready.remove(team)
+            self._run_nested_extra_turn(team)
         return True
+
+    # ------------------------------------------------------------------
+    # 刻律德菈：嵌入当前回合的额外回合
+    # ------------------------------------------------------------------
+    def _save_turn_state(self, team: Team) -> dict:
+        return {
+            "turn_skills": team.turn_skills,
+            "turn_basics": team.turn_basics,
+            "turn_damage": team.turn_damage,
+            "stolen": list(team.stolen_this_turn),
+            "cards": {c.uid: (c.basic_used, c.skill_used, c.action_count, dict(c.cooldowns)) for c in team.hand},
+        }
+
+    def _restore_turn_state(self, team: Team, st: dict) -> None:
+        team.turn_skills = st["turn_skills"]
+        team.turn_basics = st["turn_basics"]
+        team.turn_damage = st["turn_damage"]
+        team.stolen_this_turn = list(st["stolen"])
+        for c in team.hand:
+            old = st["cards"].get(c.uid)
+            if old is not None:
+                c.basic_used, c.skill_used, c.action_count, cd = old
+                c.cooldowns = dict(cd)
+            else:
+                c.basic_used = 0
+                c.skill_used = 0
+                c.action_count = 0
+
+    def _begin_nested_extra_turn(self, team: Team) -> None:
+        self._nested_stack.append(self._save_turn_state(team))
+        team.turn_skills = 0
+        team.turn_basics = 0
+        team.stolen_this_turn = []
+        for c in list(team.hand):
+            c.basic_used = 0
+            c.skill_used = 0
+            c.action_count = 0
+        self.ui.say(f"\n───── {team.name} 的额外回合（嵌入当前回合，增伤 +100%）─────")
+        self._trigger_other_turn_start(team)
+        self._tick_turn_start_effects(team)
+        if team.alive and not self.game_over:
+            self.trigger_passives(team, "turn_start", inputs_extra={"TURN_DAMAGE": team.turn_damage})
+        if team.alive and not self.game_over:
+            self._auto_skills(team)
+
+    def _end_nested_extra_turn(self, team: Team) -> None:
+        team.clear_effects("EXTRA_TURN_UP")
+        if team.limbo_return:
+            team.hand.extend(team.limbo_return)
+            team.limbo_return.clear()
+        if self._nested_stack:
+            st = self._nested_stack.pop()
+            if team.alive:
+                self._restore_turn_state(team, st)
+        self._nested_depth = 0
+        self.ui.say(f"  ↩ {team.name} 的额外回合结束，回到原回合")
+        if team.alive and not team.hand:
+            self._handle_death(team)
+
+    def _run_nested_extra_turn(self, team: Team) -> None:
+        # 嵌套层里不再二次嵌套（防止递归失控），退回排队式额外回合
+        if self._nested_depth >= 1 or len(self._nested_stack) >= 1:
+            self.grant_extra_turn(team)
+            return
+        self._nested_depth = 1
+        self._begin_nested_extra_turn(team)
+        if not team.alive or self.game_over:
+            self._end_nested_extra_turn(team)
+            return
+        if team.tid in self.turn_hooks:
+            # 事件驱动（GUI）：交回 hook，玩家点「结束回合」时调用 finish_nested_extra_turn
+            self.turn_hooks[team.tid](self, team)
+            return
+        try:
+            if team.tid in self.human_tids:
+                from .cli import player_turn
+                player_turn(self, team)
+            elif team.tid in self.controllers:
+                self.controllers[team.tid](self, team)
+        finally:
+            if self._nested_depth:
+                self._end_nested_extra_turn(team)
+
+    def finish_nested_extra_turn(self, team: Team) -> None:
+        """事件驱动端（GUI）结束嵌入的额外回合后调用：恢复原回合状态并继续原回合。"""
+        if not self._nested_stack:
+            return
+        self._end_nested_extra_turn(team)
+        if team.alive and not self.game_over and team.tid in self.turn_hooks:
+            self.turn_hooks[team.tid](self, team)
 
     # ------------------------------------------------------------------
     def end_turn(self, team: Team, is_extra: bool = False) -> None:
@@ -1559,6 +1855,7 @@ class Game:
     def _advance_time(self, delta: float) -> None:
         if delta <= 0:
             return
+        self.av_clock += delta
         for t in self.teams:
             if not t.alive:
                 continue
@@ -1581,6 +1878,9 @@ class Game:
             if c is not None and team.alive:
                 c.energy = min(self.energy_cap(c), c.energy + 30)
                 self.ui.say(f"  🔥 完全燃烧结束，{c.name} 恢复 30% 能量")
+        elif eff.key == "LIEYANG":
+            team.clear_effects("SPARK")
+            self.ui.say(f"  🌅 {team.name} 的烈阳结束，火种清零")
 
     def _next_actor(self) -> tuple[Team, bool]:
         while self._extra_ready:
@@ -1620,6 +1920,12 @@ class Game:
         self.current_team = team
         for t in self.teams:
             t.is_player = t is team and t.tid in self.human_tids
+        # 跳过回合（卡芙卡）：消耗「跳过回合」效果，整个回合略过
+        if team.has_effect("TURN_SKIP"):
+            team.clear_effects("TURN_SKIP")
+            self.ui.say(f"\n⏭ {team.name} 的回合被跳过！")
+            self._after_turn(team, is_extra)
+            return
         team.turn_index += 1
         prev_damage = team.turn_damage
         team.turn_damage = 0
@@ -1636,6 +1942,8 @@ class Game:
             self.ui.say(f"\n───── {team.name} 的额外回合 ─────")
         else:
             self.ui.say(f"\n═════ {team.name} 的回合（速度 {team.speed()}，行动值 {team.av:.1f}，战绩点 {team.sp}）═════")
+        # 其他队伍回合开始时触发的被动（翡翠）
+        self._trigger_other_turn_start(team)
         self._tick_turn_start_effects(team)
         if not team.alive or self.game_over:
             self._after_turn(team, is_extra)

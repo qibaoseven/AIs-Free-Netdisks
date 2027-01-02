@@ -1,14 +1,19 @@
 name: SelfPlay MPS (macOS 15)
 
+# 普通 AI（神经网络 nn）—— 公平盲模式（只看公开信息）、从头自博弈自训练、按步数训满 10000 步。
+# 不按时间停（--minutes 0），任务硬超时 6 小时（timeout-minutes: 360）。
 on:
   workflow_dispatch:
     inputs:
-      minutes:
-        description: '自博弈时间预算（分钟）'
-        default: '75'
-      teams:
-        description: '每局人数范围，如 2-4'
-        default: '2-4'
+      steps:
+        description: '训练步数（1 步 = 1 次 optimizer.step），训满就停'
+        default: '10000'
+      batch:
+        description: '每步用多少条决策'
+        default: '64'
+      ckpt_every:
+        description: '每多少步存 ckpt 并上传'
+        default: '500'
   push:
     paths:
       - 'ci/trigger-selfplay.txt'
@@ -23,7 +28,7 @@ concurrency:
 jobs:
   selfplay:
     runs-on: macos-15
-    timeout-minutes: 240
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,15 +50,7 @@ jobs:
           python -m pip install --quiet numpy torch
           python -c "import numpy, torch; print('numpy', numpy.__version__, 'torch', torch.__version__, 'mps_built', torch.backends.mps.is_built(), 'mps_available', torch.backends.mps.is_available())"
 
-      - name: Fetch BC init ckpt from ci-output-train
-        run: |
-          set -e
-          mkdir -p "$RUNNER_TEMP/init"
-          curl -fL --retry 3 -o "$RUNNER_TEMP/init/ckpt_step_010000.pt" \
-            "https://raw.githubusercontent.com/${{ github.repository }}/ci-output-train/ckpts/ckpt_step_010000.pt"
-          ls -la "$RUNNER_TEMP/init"
-
-      - name: Self-play training on MPS
+      - name: Self-play training on MPS (from scratch, 10000 steps, blind/fair)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,24 +58,26 @@ jobs:
         run: |
           set -uo pipefail
           source "$RUNNER_TEMP/venv/bin/activate"
-          MINUTES="${{ github.event.inputs.minutes || '75' }}"
-          TEAMS="${{ github.event.inputs.teams || '2-4' }}"
+          STEPS="${{ github.event.inputs.steps || '10000' }}"
+          BATCH="${{ github.event.inputs.batch || '64' }}"
+          EVERY="${{ github.event.inputs.ckpt_every || '500' }}"
           OUT="$RUNNER_TEMP/selfplay-out"
           LOG="$RUNNER_TEMP/selfplay-run.log"
           set +e
           python -u ci/train-mps/selfplay_mps.py \
-            --init "$RUNNER_TEMP/init/ckpt_step_010000.pt" \
-            --bc-data ci/train-mps/data \
+            --init fresh \
             --out "$OUT" \
-            --minutes "$MINUTES" \
-            --teams "$TEAMS" \
+            --steps "$STEPS" \
+            --batch "$BATCH" \
+            --minutes 0 \
+            --teams 2-4 \
             --self-prob 1.0 \
             --eps 0.05 --temp 1.0 \
-            --lr 1e-4 --bc-coef 0.2 --bc-batch 128 \
-            --update-every 1 --replay-games 40 --replay-sample 128 \
-            --eval-every 150 --eval-games 4 --eval-opponents strong,greedy \
-            --ckpt-every 150 \
-            --upload-branch ci-output-selfplay 2>&1 | tee "$LOG"
+            --lr 3e-4 --bc-coef 0 \
+            --update-chunk 32 --replay-games 40 --replay-sample 64 \
+            --eval-every 1000 --eval-games 4 --eval-opponents strong,greedy \
+            --ckpt-every "$EVERY" --log-every 100 \
+            --upload-branch ci-output-selfplay-v2 2>&1 | tee "$LOG"
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" -ne 0 ]; then

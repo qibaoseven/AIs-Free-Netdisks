@@ -44,7 +44,7 @@ def load_nn(path: str | None = None):
     if p not in _MODEL_CACHE:
         model, meta = load_model(p)
         n_teams = int(getattr(model, "n_teams", 6) or 6)
-        _MODEL_CACHE[p] = (model, FeatureSpec(get_assets(), max_teams=n_teams))
+        _MODEL_CACHE[p] = (model, FeatureSpec(get_assets(), max_teams=n_teams, blind=True))  # 普通 AI 也只看得见公开信息
     return _MODEL_CACHE[p]
 
 
@@ -64,12 +64,14 @@ def make_agent_from_spec(spec_str: str, seed: int | None = None):
         ag = NNAgent(model, spec, seed=seed)
         ag.name = "nn"
         return ag
-    if low in ("oracle", "强ai", "强档ai", "强档", "cheat") or low.startswith("oracle:"):
-        # 强档 AI = 情报(种子+历史 → 全知) + 推理(1号模型价值 + 全知搜索)
+    if low in ("oracle", "神谕", "强ai", "强档ai", "强档", "cheat") or low.startswith("oracle:") or low.startswith("神谕:"):
+        # 神谕/强档 AI = 纯程序：情报(种子+历史 → 全知) + 用对手真实程序预测 + 全路径推演（不含神经网络）
+        #   oracle            → 自动识别对手的真实 agent（识别不到用 strong 兜底）
+        #   oracle:greedy     → 强制假设对手是 greedy
         from .oracle_ai import OracleAI
         path = s.split(":", 1)[1].strip() if ":" in s else None
-        ag = OracleAI(seed=seed, model_path=path or None)
-        ag.name = "强AI"
+        ag = OracleAI(seed=seed, opp_model=path or None)
+        ag.name = "神谕"
         return ag
     if low in ("poverty", "穷ai", "穷", "贫穷ai"):
         # 贫穷变体专用：PovertyAI = Master 式搜索 + 神经网络(poverty_v2.pt)价值混合

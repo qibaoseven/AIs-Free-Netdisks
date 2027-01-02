@@ -13,9 +13,12 @@ WATCH_EFFECTS = 0  # 由 FeatureSpec 运行期填充
 
 
 class FeatureSpec:
-    def __init__(self, assets, max_teams: int = MAX_TEAMS):
+    def __init__(self, assets, max_teams: int = MAX_TEAMS, blind: bool = False):
         self.assets = assets
         self.max_teams = int(max_teams)
+        # blind=True：公平模式——对「别人的队伍」只编码公开信息（手牌张数/护盾/能量点/行动值/
+        # 速度/效果/存活），不编码对手手牌内容能推出来的东西（几张五星、手牌能量、终结技就绪数）。
+        self.blind = bool(blind)
         self.char_keys: list[str] = list(assets.char_keys)
         self.char_index = {k: i + 1 for i, k in enumerate(self.char_keys)}  # 0 = 未知/STOP
         self.n_chars = len(self.char_keys) + 1
@@ -62,6 +65,10 @@ class FeatureSpec:
         v[10] = max_energy
         v[11] = min(3.0, energy_sum / 2.0)
         v[12] = min(5, ults_ready) / 5.0
+        if self.blind and not is_me:
+            # 对手隐藏信息清零：v[7] 手牌速度、v[9] 五星张数、v[10] 手牌最大能量、
+            # v[11] 手牌能量和、v[12] 终结技就绪数 —— 这些都只有看到对手手牌才知道
+            v[7] = v[9] = v[10] = v[11] = v[12] = 0.0
         off = 13
         for e in team.effects:
             idx = self.effect_index.get(e.key)
