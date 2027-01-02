@@ -192,7 +192,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ckpt-every", type=int, default=500)
     ap.add_argument("--log-every", type=int, default=50)
     ap.add_argument("--upload-branch", default="")
-    ap.add_argument("--device", default="auto", choices=["auto", "mps", "cpu"])
+    ap.add_argument("--device", default="auto", help="auto/cpu/mps/cuda/cuda:0/cuda:1（CUDA 可用于双 T4 的第二张卡做 BC 训练）")
     ap.add_argument("--stop-after", type=int, default=0, help="调试用：只跑到指定步数就停")
     args = ap.parse_args(argv)
 
@@ -200,17 +200,33 @@ def main(argv=None) -> int:
     (out / "ckpts").mkdir(parents=True, exist_ok=True)
 
     # ---- 设备 ----
+    has_cuda = bool(torch.cuda.is_available())
     if args.device == "auto":
-        if torch.backends.mps.is_available():
+        if has_cuda:
+            device = "cuda:0"
+        elif torch.backends.mps.is_available():
             device = "mps"
         else:
             device = "cpu"
     else:
-        device = args.device
-        if device == "mps" and not torch.backends.mps.is_available():
-            raise SystemExit("MPS 不可用")
-    print(f"[训练] torch {torch.__version__}  device={device}  mps_built={torch.backends.mps.is_built()} "
-          f"mps_available={torch.backends.mps.is_available()}", flush=True)
+        device = str(args.device)
+        if device.startswith("cuda"):
+            if not has_cuda:
+                raise SystemExit("CUDA 不可用")
+            if ":" not in device:
+                device = "cuda:0"
+            if (torch.device(device).index or 0) >= torch.cuda.device_count():
+                raise SystemExit(f"训练卡 {device} 不存在（可见 CUDA 卡数={torch.cuda.device_count()}）")
+        elif device == "mps":
+            if not torch.backends.mps.is_available():
+                raise SystemExit("MPS 不可用")
+        elif device != "cpu":
+            raise SystemExit(f"不认识的设备：{device}")
+    if str(device).startswith("cuda"):
+        torch.cuda.set_device(int(torch.device(device).index or 0))
+    print(f"[训练] torch {torch.__version__}  device={device}  cuda_available={has_cuda} "
+          f"n_gpu={torch.cuda.device_count() if has_cuda else 0}  "
+          f"mps_built={torch.backends.mps.is_built()} mps_available={torch.backends.mps.is_available()}", flush=True)
 
     log_path = out / "train.log"
     log_f = open(log_path, "a")
@@ -283,6 +299,8 @@ def main(argv=None) -> int:
         sched.step()
         if device == "mps":
             torch.mps.synchronize()
+        elif str(device).startswith("cuda"):
+            torch.cuda.synchronize(device)
         for k, val in (("ce", ce), ("v", lv), ("acc", acc)):
             ema[k] = val if ema[k] is None else 0.98 * ema[k] + 0.02 * val
         win_steps += 1

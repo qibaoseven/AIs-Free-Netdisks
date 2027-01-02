@@ -83,3 +83,28 @@ def get_assets(reload: bool = False) -> Assets:
     if _ASSETS is None or reload:
         _ASSETS = Assets()
     return _ASSETS
+
+
+# ---------------------------------------------------------------------------
+# C 加速：Assets.kit 换成 C 实现（_fastclone.c）；不可用则保留 Python 版
+# ---------------------------------------------------------------------------
+_kit_py = Assets.kit
+try:
+    import fastbuild as _fb
+    _fc = _fb.load()
+except Exception:
+    _fc = None
+if _fc is not None:
+    if hasattr(_fc, "am_kit"):
+        if not issubclass(Assets, _fc.AssetsMixin):
+            Assets.__bases__ = (_fc.AssetsMixin,)
+        Assets.kit = _fc.am_kit
+    if hasattr(_fc, "am_impl_code"):
+        Assets.impl_code = _fc.am_impl_code
+    else:
+        _kit_c = _fc.kit
+
+        def _kit(self, key):
+            return _kit_c(self, key)
+
+        Assets.kit = _kit

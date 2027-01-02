@@ -5,6 +5,12 @@ import numpy as np
 
 from engine.engine import Game
 
+try:
+    import fastbuild as _fb
+    _FC = _fb.load()
+except Exception:  # noqa: BLE001
+    _FC = None
+
 MAX_TEAMS = 6
 MAX_HAND = 20
 HAND_SLOTS = 20
@@ -32,6 +38,13 @@ class FeatureSpec:
         # 动作标量：4(kind one-hot+stop) + 6(card 基础) + 12(动作/目标) = 22
         self.act_dim = 22
         self.neg_k = 4
+        # C 扩展的预处理参数包（避免 C 里反复读属性）
+        self._c_info = None
+        if _FC is not None and hasattr(_FC, "feature_full"):
+            self._c_info = (
+                self.max_teams, 1 if self.blind else 0, self.team_dim, self.global_dim,
+                self.state_dim, self.char_index, self.effect_index, self.assets, self.act_dim,
+            )
 
     # ------------------------------------------------------------------
     def team_slot(self, game: Game, team, is_me: bool) -> np.ndarray:
@@ -202,3 +215,46 @@ def collate_actions(spec: FeatureSpec, game: Game, team, actions: list) -> tuple
     for i, act in enumerate(acts):
         a[i], c[i] = spec.action_vec(game, team, act)
     return a, c, acts
+
+# ----------------------------------------------------------------------
+# C 加速入口：与上面纯 Python 版逐项等价（不可用时自动回退 Python）
+# ----------------------------------------------------------------------
+_state_vec_py = FeatureSpec.state_vec
+_encode_hand_py = FeatureSpec.encode_hand
+_action_vec_py = FeatureSpec.action_vec
+_encode_full_py = FeatureSpec.encode_full
+_collate_actions_py = collate_actions
+
+if _FC is not None and hasattr(_FC, "feature_full"):
+    def _state_vec_c(self, game: Game, me_tid: int, is_extra: bool = False) -> np.ndarray:
+        buf = _FC.feature_state(game, self._c_info, int(me_tid), bool(is_extra))
+        return np.frombuffer(buf, dtype=np.float32)
+
+    def _encode_hand_c(self, game: Game, team):
+        ibuf, fbuf = _FC.feature_hand(game, self._c_info, team)
+        return (np.frombuffer(ibuf, dtype=np.int64),
+                np.frombuffer(fbuf, dtype=np.float32).reshape(HAND_SLOTS, HAND_FEAT))
+
+    def _action_vec_c(self, game: Game, team, act):
+        buf, idx = _FC.feature_action(game, self._c_info, team, act)
+        return np.frombuffer(buf, dtype=np.float32), int(idx)
+
+    def _encode_full_c(self, game: Game, me_tid: int, is_extra: bool = False) -> dict:
+        sbuf, ibuf, fbuf = _FC.feature_full(game, self._c_info, int(me_tid), bool(is_extra))
+        return {
+            "state": np.frombuffer(sbuf, dtype=np.float32),
+            "hand_ids": np.frombuffer(ibuf, dtype=np.int64),
+            "hand_feats": np.frombuffer(fbuf, dtype=np.float32).reshape(HAND_SLOTS, HAND_FEAT),
+        }
+
+    def _collate_actions_c(spec: FeatureSpec, game: Game, team, actions: list):
+        acts = list(actions) + [None]
+        abuf, cbuf = _FC.feature_actions(game, spec._c_info, team, list(actions))
+        return (np.frombuffer(abuf, dtype=np.float32).reshape(len(acts), spec.act_dim),
+                np.frombuffer(cbuf, dtype=np.int64), acts)
+
+    FeatureSpec.state_vec = _state_vec_c
+    FeatureSpec.encode_hand = _encode_hand_c
+    FeatureSpec.action_vec = _action_vec_c
+    FeatureSpec.encode_full = _encode_full_c
+    collate_actions = _collate_actions_c

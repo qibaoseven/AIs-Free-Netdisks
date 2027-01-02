@@ -92,8 +92,46 @@ class _NullUI(BaseUI):
 # ----------------------------------------------------------------------
 # 克隆
 # ----------------------------------------------------------------------
+def _load_fastclone():
+    try:
+        import fastbuild as _fb
+        return _fb.load()
+    except Exception:
+        return None
+
+
+_FC = _load_fastclone()
+if _FC is not None and hasattr(_FC, "set_action_type"):
+    _FC.set_action_type(Action)
+
+if _FC is not None and hasattr(_FC, "list_contains"):
+    _contains = _FC.list_contains
+else:
+    def _contains(seq, obj):
+        return obj in seq
+
+
+def _clone_game_fast(game: Game) -> Game:
+    """C 版深拷贝（语义与 _clone_game_py 完全一致，实测快 10 倍以上）。"""
+    from engine.models import Card, Effect, Shield, Team
+
+    ng = _FC.clone(game, Card, Team, Shield, Effect)
+    rng2 = random.Random()
+    rng2.setstate(game.rng.getstate())
+    ng.rng = rng2
+    ng.ui = PolicyUI(SilentUI(rng2), rng2, mode="smart")
+    return ng
+
+
 def clone_game(game: Game) -> Game:
     """快速拷贝局面（共享 assets；复制队伍/手牌/牌堆/效果/护盾/RNG 状态），供前瞻模拟。"""
+    if _FC is not None:
+        return _clone_game_fast(game)
+    return _clone_game_py(game)
+
+
+def _clone_game_py(game: Game) -> Game:
+    """纯 Python 版深拷贝（C 扩展不可用时的后备）。"""
     from engine.models import Card, Effect, Shield, Team
 
     ng = Game.__new__(Game)
@@ -280,7 +318,7 @@ def enumerate_actions(game: Game, team, include_enhanced=True) -> list[Action]:
             kw["label"] = base_label if u == 0 else f"{base_label} 用奇能{u}"
             yield Action(**kw)
     for card in list(team.hand):
-        if card not in team.hand:
+        if not _contains(team.hand, card):
             continue
         # 普攻
         bsd = game.basic_option(team, card)
@@ -488,3 +526,56 @@ def game_result_for_team(game: Game, tid: int) -> float:
     if len(alive) <= 1:
         return 1.0
     return 0.0
+
+
+# ----------------------------------------------------------------------
+# C 加速：evaluate() 换成 C 实现（_fastclone.c）；不可用则保留 Python 版
+# ----------------------------------------------------------------------
+evaluate_py = evaluate
+if _FC is not None and hasattr(_FC, "evaluate"):
+    _eval_c = _FC.evaluate
+
+    def evaluate(game: Game, me_tid: int) -> float:
+        return _eval_c(game, me_tid)
+
+
+# ----------------------------------------------------------------------
+# C 加速：枚举积木（target_combos / _choices_variants / _alloc_variants /
+# action_args_variants / energy_options）换成 C 实现，enumerate_actions 仍用 Python 循环调用它们
+# ----------------------------------------------------------------------
+target_combos_py = target_combos
+_choices_variants_py = _choices_variants
+_alloc_variants_py = _alloc_variants
+action_args_variants_py = action_args_variants
+energy_options_py = energy_options
+if _FC is not None:
+    _tc, _cv, _av, _aav, _eo = (_FC.target_combos, _FC.choices_variants, _FC.alloc_variants,
+                                _FC.action_args_variants, _FC.energy_options)
+
+    def target_combos(game, team, needs, include_self=False, _f=_tc):
+        return _f(game, team, needs, bool(include_self))
+
+    def _choices_variants(sd, _f=_cv):
+        return _f(sd)
+
+    def _alloc_variants(game, team, card, sd, targets, base_args, _f=_av):
+        return _f(game, team, card, sd, targets, base_args)
+
+    def action_args_variants(game, team, card, sd, targets, _f=_aav):
+        return _f(game, team, card, sd, targets)
+
+    def energy_options(team, _f=_eo):
+        return _f(team)
+
+# ----------------------------------------------------------------------
+# C 加速：enumerate_actions 主体换成 C 实现（_fastclone.c），保留 Python 原版 _enumerate_actions_py
+# ----------------------------------------------------------------------
+_enumerate_actions_py = enumerate_actions
+_en_act_c = _FC.enumerate_actions if (_FC is not None and hasattr(_FC, "enumerate_actions")) else None
+
+
+def enumerate_actions(game: Game, team, include_enhanced=True, with_labels=True) -> list[Action]:
+    """with_labels=False 时跳过 UI 标签拼接（自博弈/AI 不用 label，省字符串开销）。"""
+    if _en_act_c is not None:
+        return _en_act_c(game, team, bool(include_enhanced), bool(with_labels))
+    return _enumerate_actions_py(game, team, include_enhanced)

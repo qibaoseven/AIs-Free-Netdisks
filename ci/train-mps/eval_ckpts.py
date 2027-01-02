@@ -21,7 +21,7 @@ sys.path.insert(0, str(GAME_DIR))
 _CACHE = {}
 
 
-def _make(spec_str: str, seed: int):
+def _make(spec_str: str, seed: int, device: str = "cpu"):
     from ai.registry import make_agent_from_spec
     if not spec_str.startswith("nn:"):
         return make_agent_from_spec(spec_str, seed=seed)
@@ -32,41 +32,43 @@ def _make(spec_str: str, seed: int):
     from engine.assets import get_assets
 
     path = spec_str[3:]
-    if path not in _CACHE:
+    key = (path, str(device))
+    if key not in _CACHE:
         ck = torch.load(path, map_location="cpu", weights_only=False)
         cfg = dict(ck["cfg"])
         cfg.pop("arch", None)
         model = ActionScorerV2(**cfg)
         model.load_state_dict(ck["state_dict"])
+        model.to(device)
         model.eval()
         spec = FeatureSpec(get_assets(), max_teams=int(cfg.get("n_teams", 6)))
-        _CACHE[path] = (model, spec)
-    model, spec = _CACHE[path]
+        _CACHE[key] = (model, spec)
+    model, spec = _CACHE[key]
     ag = NNAgent(model, spec, seed=seed)
     ag.name = "nn"
     return ag
 
 
 def _one(args):
-    i, spec_me, opp, variant = args
+    i, spec_me, opp, variant, device = args
     from ai.arena import run_game
 
     seed = 70000 + i
     if i % 2 == 0:
-        a = _make(spec_me, seed * 3 + 1)
-        b = _make(opp, seed * 3 + 2)
+        a = _make(spec_me, seed * 3 + 1, device)
+        b = _make(opp, seed * 3 + 2, device)
         me = 0
     else:
-        a = _make(opp, seed * 3 + 1)
-        b = _make(spec_me, seed * 3 + 2)
+        a = _make(opp, seed * 3 + 1, device)
+        b = _make(spec_me, seed * 3 + 2, device)
         me = 1
     g = run_game([a, b], seed=seed, max_turns=3000, variant=variant, max_turns_per_player=400)
     won = g.winner is not None and getattr(g.winner, "tid", None) == me
     return (bool(won), g.winner is None, int(getattr(g, "turn_index", 0) or 0))
 
 
-def eval_spec(spec_me: str, opp: str, games: int, workers: int, variant: str = "poverty"):
-    jobs = [(i, spec_me, opp, variant) for i in range(games)]
+def eval_spec(spec_me: str, opp: str, games: int, workers: int, variant: str = "poverty", device: str = "cpu"):
+    jobs = [(i, spec_me, opp, variant, device) for i in range(games)]
     if workers <= 1:
         res = [_one(j) for j in jobs]
     else:
@@ -93,6 +95,7 @@ def main() -> int:
     ap.add_argument("--games", type=int, default=100)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", default="eval-out")
+    ap.add_argument("--device", default="cpu", help="神经网络放到哪个设备：cpu/cuda:0/cuda:1；cuda 时建议 --workers 1")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -109,7 +112,7 @@ def main() -> int:
     print(lines[-1], flush=True)
     for f in files:
         t1 = time.time()
-        r = eval_spec(f"nn:{f}", args.opp, args.games, args.workers)
+        r = eval_spec(f"nn:{f}", args.opp, args.games, args.workers, device=args.device)
         r["step"] = int(f.stem.split("_")[-1])
         r["ckpt"] = f.name
         r["seconds"] = round(time.time() - t1, 1)

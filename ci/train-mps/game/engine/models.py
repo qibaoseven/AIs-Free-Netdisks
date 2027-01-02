@@ -165,3 +165,68 @@ class Team:
 
     def clear_effects(self, key: str) -> None:
         self.effects = [e for e in self.effects if e.key != key]
+
+# ---------------------------------------------------------------------------
+# C 加速：把 Team 的几个高频效果查询换成 C 实现（_fastclone.c），不可用则保留 Python 版
+# ---------------------------------------------------------------------------
+try:
+    import fastbuild as _fastbuild
+    _FC = _fastbuild.load()
+except Exception:
+    _FC = None
+if _FC is not None:
+    _he, _ec, _es, _eo = _FC.team_has_effect, _FC.team_effect_count, _FC.team_effect_sum, _FC.team_effects_of
+
+    def _has_effect(self, key, _f=_he):
+        return _f(self, key)
+
+    def _effect_count(self, key, _f=_ec):
+        return _f(self, key)
+
+    def _effect_sum(self, *keys, _f=_es):
+        return _f(self, *keys)
+
+    def _effects_of(self, key=None, eid=None, _f=_eo):
+        return _f(self, key, eid)
+
+    if hasattr(_FC, "m_has_effect"):
+        # C 方法描述符直接挂类（无 Python 包装层）：先让 Team 继承 C 的 FastMixin
+        if not issubclass(Team, _FC.TeamMixin):
+            Team.__bases__ = (_FC.TeamMixin,)
+        Team.has_effect = _FC.m_has_effect
+        Team.effect_count = _FC.m_effect_count
+        Team.effect_sum = _FC.m_effect_sum
+        Team.effects_of = _FC.m_effects_of
+    else:
+        Team.has_effect = _has_effect
+        Team.effect_count = _effect_count
+        Team.effect_sum = _effect_sum
+        Team.effects_of = _effects_of
+
+    # ---- Team / Card 速度与护盾的 C 方法 ----
+    if hasattr(_FC, "set_speed_tables"):
+        _FC.set_speed_tables(TYPE_SPEED, PATH_BONUS)
+    if hasattr(_FC, "m_ft_hand_speed"):
+        _hand_speed_py = Team.hand_speed
+        _speed_py = Team.speed
+        _action_value_py = Team.action_value
+        _shield_total_py = Team.shield_total
+        Team.hand_speed = _FC.m_ft_hand_speed
+        Team.speed = _FC.m_ft_speed
+        Team.action_value = _FC.m_ft_action_value
+        Team.shield_total = _FC.m_ft_shield_total
+    if hasattr(_FC, "cm_speed"):
+        _card_speed_py = Card.speed
+        if not issubclass(Card, _FC.CardMixin):
+            Card.__bases__ = (_FC.CardMixin,)
+        Card.speed = _FC.cm_speed
+
+    _card_eq_orig = Card.__eq__
+    _ceq = _FC.card_eq
+    if hasattr(_FC, "set_card_type"):
+        _FC.set_card_type(Card)
+
+    def _card_eq(self, other, _f=_ceq):
+        return _f(self, other)
+
+    Card.__eq__ = _card_eq

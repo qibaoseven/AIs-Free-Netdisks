@@ -34,7 +34,7 @@ def _init_worker():
         pass
 
 
-def _make(spec_str: str, seed: int):
+def _make(spec_str: str, seed: int, device: str = "cpu"):
     from ai.registry import make_agent_from_spec
 
     if not spec_str.startswith("nn:"):
@@ -46,16 +46,18 @@ def _make(spec_str: str, seed: int):
     from engine.assets import get_assets
 
     path = spec_str[3:]
-    if path not in _CACHE:
+    key = (path, str(device))
+    if key not in _CACHE:
         ck = torch.load(path, map_location="cpu", weights_only=False)
         cfg = dict(ck["cfg"])
         cfg.pop("arch", None)
         model = ActionScorerV2(**cfg)
         model.load_state_dict(ck["state_dict"])
+        model.to(device)
         model.eval()
         spec = FeatureSpec(get_assets(), max_teams=int(cfg.get("n_teams", 6)))
-        _CACHE[path] = (model, spec)
-    model, spec = _CACHE[path]
+        _CACHE[key] = (model, spec)
+    model, spec = _CACHE[key]
     ag = NNAgent(model, spec, seed=seed)
     ag.name = "nn"
     return ag
@@ -63,18 +65,18 @@ def _make(spec_str: str, seed: int):
 
 def _play(task):
     """一局：返回 (pair_idx, winner_side)  winner_side: 0=选手A胜, 1=选手B胜, -1=平"""
-    pair_idx, spec_a, spec_b, seed, swap = task
+    pair_idx, spec_a, spec_b, seed, swap, device = task
     from ai.arena import run_game
 
     s1 = seed * 3 + 1
     s2 = seed * 3 + 2
     if not swap:
-        a = _make(spec_a, s1)
-        b = _make(spec_b, s2)
+        a = _make(spec_a, s1, device)
+        b = _make(spec_b, s2, device)
         side_a = 0
     else:
-        a = _make(spec_b, s1)
-        b = _make(spec_a, s2)
+        a = _make(spec_b, s1, device)
+        b = _make(spec_a, s2, device)
         side_a = 1
     g = run_game([a, b], seed=seed, max_turns=3000, variant="poverty", max_turns_per_player=400)
     if g.winner is None:
@@ -91,6 +93,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", default="ci-out")
     ap.add_argument("--baselines", default="random,weak,greedy,strong")
+    ap.add_argument("--device", default="cpu", help="神经网络放到哪个设备：cpu/cuda:0/cuda:1；cuda 时建议 --workers 1")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -118,7 +121,7 @@ def main() -> int:
         for j in range(i + 1, m):
             base_seed = 900000 + pair_idx * 10000
             for t in range(G):
-                tasks.append((pair_idx, participants[i][1], participants[j][1], base_seed + t, (t % 2 == 1)))
+                tasks.append((pair_idx, participants[i][1], participants[j][1], base_seed + t, (t % 2 == 1), args.device))
             pairs.append((i, j))
             pair_idx += 1
     total = len(tasks)

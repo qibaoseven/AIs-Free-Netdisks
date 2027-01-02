@@ -14,7 +14,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import multiprocessing as mp
 import os
+import queue as queue_mod
 import random
 import sys
 import time
@@ -31,6 +33,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(GAME_DIR))
 
 from model import ActionScorerV2  # noqa: E402
+from batch_infer import BatchInferenceClient, batch_infer_server_main  # noqa: E402
 from train_mps import Uploader  # noqa: E402
 
 BC_KEYS = ("state", "act", "char", "negs", "negc", "weight", "value", "hand_ids", "hand_feats")
@@ -71,7 +74,8 @@ class SamplingAgent:
 
     def __init__(self, model, spec, rng: random.Random, device: str,
                  eps: float = 0.0, temperature: float = 0.0,
-                 seat: int = 0, records: list | None = None):
+                 seat: int = 0, records: list | None = None,
+                 infer_client: BatchInferenceClient | None = None):
         self.model = model
         self.spec = spec
         self.rng = rng
@@ -80,11 +84,16 @@ class SamplingAgent:
         self.temperature = temperature
         self.seat = seat
         self.records = records
+        self.infer_client = infer_client
 
     def _scores(self, game, team, actions):
         from ai.features import collate_actions
         f = self.spec.encode_full(game, team.tid)
         a_np, c_np, acts = collate_actions(self.spec, game, team, actions)
+        if self.infer_client is not None:
+            # GPU 批量采样模式：自己不碰模型/显卡，把打分请求发给采样卡上的集中推理服务
+            sc_list = self.infer_client.score(f["state"], f["hand_ids"], f["hand_feats"], a_np, c_np)
+            return sc_list, a_np, c_np, acts, f
         with torch.no_grad():
             st = torch.from_numpy(f["state"]).float().unsqueeze(0).to(self.device)
             hi = torch.from_numpy(f["hand_ids"]).long().unsqueeze(0).to(self.device)
@@ -124,7 +133,7 @@ class SamplingAgent:
             guard = 0
             while team.alive and not game.game_over and guard < 100:
                 guard += 1
-                actions = enumerate_actions(game, team)
+                actions = enumerate_actions(game, team, with_labels=False)
                 if not actions:
                     break
                 act = self._decide(game, team, actions)
@@ -165,6 +174,77 @@ def build_rl_batch(records: list[dict], device: str, act_dim: int = 22) -> dict:
     }
 
 
+
+def _selfplay_one(model, spec, args, rng: random.Random, seed: int, device: str = "cpu",
+                 infer_client: BatchInferenceClient | None = None):
+    """打一局自博弈。model 在哪台设备上都行；infer_client 非空时打分走采样卡上的集中批量推理服务。"""
+    from ai.arena import run_game
+    from ai.baselines import make_agent
+
+    nt = rng.randint(args.tmin, args.tmax)
+    records: list[dict] = []
+    is_learner = [rng.random() < args.self_prob for _ in range(nt)]
+    if not any(is_learner):
+        is_learner[rng.randrange(nt)] = True
+    controllers = []
+    for seat in range(nt):
+        if is_learner[seat]:
+            controllers.append(SamplingAgent(
+                model, spec, random.Random(rng.randrange(1 << 30)), device,
+                eps=args.eps, temperature=args.temp, seat=seat, records=records,
+                infer_client=infer_client))
+        else:
+            tp = rng.choices(list(OPPONENTS), weights=BASE_PROBS)[0]
+            controllers.append(make_agent(tp, seed=rng.randrange(1 << 30)))
+    max_turns = max(300, args.turns_per_player * nt)
+    game = run_game(controllers, seed=seed, variant="poverty", max_turns=max_turns)
+    winner = game.winner.tid if game.winner is not None else -1
+    if winner < 0:
+        return [], 0, False, True
+    for rec in records:
+        rec["ret"] = 1.0 if rec["seat"] == winner else 0.0
+    n_learner = sum(1 for x in is_learner if x)
+    return records, n_learner, (winner in [i for i, x in enumerate(is_learner) if x]), False
+
+
+def _worker_main(wid: int, args, q, req_q, reply_q, stop_ev):
+    """采样 worker：只跑 CPU 引擎 + 特征提取，神经网络打分全部发到采样卡上的集中推理服务。
+
+    它不再自己加载模型，也不碰 CUDA；同一台机器上多个 worker 的请求会在服务端拼成
+    一个 batch 一次性在 GPU 上做前向，所以采样卡利用率随并发局数一起上去。
+    """
+    torch.set_num_threads(1)
+    from ai.features import FeatureSpec
+    from engine.assets import get_assets
+
+    spec = FeatureSpec(get_assets(), max_teams=args.n_teams, blind=True)
+    client = BatchInferenceClient(wid, req_q, reply_q, timeout=120.0)
+    rng = random.Random(args.seed * 17 + wid * 7919 + 12345)
+    i = 0
+    err_n = 0
+    while not stop_ev.is_set():
+        i += 1
+        try:
+            recs, nl, won, to = _selfplay_one(
+                None, spec, args, rng, args.seed * 1000003 + wid * 500009 + i,
+                device="batch", infer_client=client)
+            err_n = 0
+        except Exception as e:  # noqa: BLE001  服务端偶发错误时不要直接把整局采样进程弄死
+            err_n += 1
+            print(f"[worker {wid}] 采样异常（连续第 {err_n} 次），重试：{type(e).__name__}: {e}", flush=True)
+            if err_n >= 10:
+                raise
+            time.sleep(0.2)
+            continue
+        while not stop_ev.is_set():
+            try:
+                q.put((recs, nl, won, to), timeout=2.0)
+                break
+            except queue_mod.Full:
+                continue
+    return
+
+
 # ----------------------------------------------------------------------
 # 训练器
 # ----------------------------------------------------------------------
@@ -201,33 +281,7 @@ class SelfPlayTrainer:
 
     # ---------------- 自博弈一局 ----------------
     def selfplay_game(self, rng: random.Random, seed: int):
-        from ai.arena import run_game
-        from ai.baselines import make_agent
-
-        args = self.args
-        nt = rng.randint(args.tmin, args.tmax)
-        records: list[dict] = []
-        is_learner = [rng.random() < args.self_prob for _ in range(nt)]
-        if not any(is_learner):
-            is_learner[rng.randrange(nt)] = True
-        controllers = []
-        for seat in range(nt):
-            if is_learner[seat]:
-                controllers.append(SamplingAgent(
-                    self.model, self.spec, random.Random(rng.randrange(1 << 30)), self.device,
-                    eps=args.eps, temperature=args.temp, seat=seat, records=records))
-            else:
-                tp = rng.choices(list(OPPONENTS), weights=BASE_PROBS)[0]
-                controllers.append(make_agent(tp, seed=rng.randrange(1 << 30)))
-        max_turns = max(300, args.turns_per_player * nt)
-        game = run_game(controllers, seed=seed, variant="poverty", max_turns=max_turns)
-        winner = game.winner.tid if game.winner is not None else -1
-        if winner < 0:
-            return [], 0, False, True
-        for rec in records:
-            rec["ret"] = 1.0 if rec["seat"] == winner else 0.0
-        n_learner = sum(1 for x in is_learner if x)
-        return records, n_learner, (winner in [i for i, x in enumerate(is_learner) if x]), False
+        return _selfplay_one(self.model, self.spec, self.args, rng, seed, device=self.device)
 
     # ---------------- 损失 ----------------
     def _rl_loss(self, b: dict):
@@ -277,16 +331,17 @@ class SelfPlayTrainer:
         acc = float((scores.argmax(dim=1) == 0).float().mean().detach())
         return loss, float(loss_ce.detach()), acc
 
-    def _mps_free(self):
+    def _mps_free(self, clear_cache: bool = False):
+        # MPS 每步清缓存是历史行为；CUDA 上每步 synchronize/empty_cache 会严重拖慢训练吞吐，
+        # 只在真的需要（NaN 跳过 / 评估结束）时清一次缓存。
         if self.device == "mps":
             try:
                 torch.mps.synchronize()
                 torch.mps.empty_cache()
             except Exception:  # noqa: BLE001
                 pass
-        elif self.device == "cuda":
+        elif str(self.device).startswith("cuda") and clear_cache:
             try:
-                torch.cuda.synchronize()
                 torch.cuda.empty_cache()
             except Exception:  # noqa: BLE001
                 pass
@@ -322,7 +377,7 @@ class SelfPlayTrainer:
         if not (gn == gn) or gn in (float("inf"), float("-inf")):
             # 出现 NaN/Inf 梯度：丢弃这一步，不更新参数，防止把权重烧坏
             self.opt.zero_grad(set_to_none=True)
-            self._mps_free()
+            self._mps_free(clear_cache=True)
             return {"loss": acc["loss"], "pi": acc["pi"], "v": acc["v"], "ent": acc["ent"],
                     "bc_ce": ce, "bc_acc": bacc, "n": n_total, "skipped": True}
         self.opt.step()
@@ -353,7 +408,7 @@ class SelfPlayTrainer:
             res[opp] = wins / max(1, games_per_opp)
         res["score"] = float(np.mean([res[o] for o in self.args.eval_opponents])) if self.args.eval_opponents else 0.0
         self.model.train(was_training)
-        self._mps_free()
+        self._mps_free(clear_cache=True)
         return res
 
     def save(self, path: Path, meta: dict) -> None:
@@ -398,8 +453,16 @@ def main(argv=None) -> int:
     ap.add_argument("--hidden", type=int, default=384)
     ap.add_argument("--heads", type=int, default=8)
     ap.add_argument("--n-teams", type=int, default=12)
+    ap.add_argument("--workers", type=int, default=-1,
+                    help="采样子进程数（-1=自动：双 CUDA 时取 min(12, 2×CPU核数)，否则 0；"
+                         "0=单进程原地采样；Kaggle 双 T4 建议 8~16）")
+    ap.add_argument("--sample-device", default="auto", help="采样卡：auto/cpu/cuda:0/cuda:1…；双卡 auto=采样卡 cuda:0、训练卡 cuda:1")
+    ap.add_argument("--infer-batch", type=int, default=64, help="采样卡集中推理服务的最大 batch（并发请求数）")
+    ap.add_argument("--infer-timeout-ms", type=float, default=1.5, help="采样卡攒 batch 的最长等待时间（毫秒）")
+    ap.add_argument("--queue-size", type=int, default=128, help="采样进程 → 训练进程的已完成对局队列上限")
+    ap.add_argument("--sync-every", type=int, default=100, help="每多少步把最新权重从训练卡同步到采样卡上的推理服务")
     ap.add_argument("--upload-branch", default="")
-    ap.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
+    ap.add_argument("--device", default="auto", help="训练设备：auto/cpu/mps/cuda/cuda:0/cuda:1")
     ap.add_argument("--seed", type=int, default=2027)
     args = ap.parse_args(argv)
 
@@ -412,15 +475,61 @@ def main(argv=None) -> int:
 
     has_cuda = bool(torch.cuda.is_available())
     has_mps = bool(torch.backends.mps.is_available())
+    n_gpu = torch.cuda.device_count() if has_cuda else 0
+    cpu_n = os.cpu_count() or 2
+
+    # 只要双卡可用，默认就启用「GPU0 集中批量采样 + GPU1 训练」流水线，不再需要手动开 workers
+    if args.workers < 0:
+        args.workers = max(2, min(12, 2 * cpu_n)) if (has_cuda and n_gpu >= 2) else 0
+
     if args.device == "auto":
         device = "cuda" if has_cuda else ("mps" if has_mps else "cpu")
     else:
-        device = args.device
-        if device == "cuda" and not has_cuda:
+        device = str(args.device)
+        if device.startswith("cuda") and not has_cuda:
             raise SystemExit("CUDA 不可用")
         if device == "mps" and not has_mps:
             raise SystemExit("MPS 不可用")
-    print(f"[自博弈] torch {torch.__version__}  device={device}  cuda_available={has_cuda}  mps_available={has_mps}", flush=True)
+        if not (device.startswith("cuda") or device in ("mps", "cpu")):
+            raise SystemExit(f"不认识的设备：{device}")
+
+    if str(device).startswith("cuda"):
+        if ":" not in device:
+            device = "cuda:0"
+        didx = torch.device(device).index or 0
+        if didx >= n_gpu:
+            raise SystemExit(f"训练卡 {device} 不存在（可见 CUDA 卡数={n_gpu}）")
+
+    # ---- 双卡分工：一张卡专门采样（集中批量推理），另一张卡专门训练 ----
+    sample_device = "cpu"
+    if args.workers > 0:
+        if args.sample_device and args.sample_device != "auto":
+            sample_device = str(args.sample_device)
+            if sample_device.startswith("cuda"):
+                if ":" not in sample_device:
+                    sample_device = "cuda:0"
+                sidx0 = torch.device(sample_device).index or 0
+                if not has_cuda or sidx0 >= n_gpu:
+                    raise SystemExit(f"采样卡 {sample_device} 不存在（可见 CUDA 卡数={n_gpu}）")
+        elif str(device).startswith("cuda"):
+            tidx = torch.device(device).index or 0
+            if n_gpu >= 2:
+                if args.device == "auto":
+                    # 双 T4 默认：0 号卡采样，1 号卡训练
+                    device = "cuda:1"
+                    sample_device = "cuda:0"
+                else:
+                    sidx = 0 if tidx != 0 else 1
+                    sample_device = f"cuda:{sidx}"
+            else:
+                sample_device = f"cuda:{tidx}"
+    if str(device).startswith("cuda"):
+        torch.cuda.set_device(int(torch.device(device).index or 0))
+
+    print(f"[自博弈] torch {torch.__version__}  训练卡={device}  "
+          f"采样={sample_device if args.workers else '同训练卡(单进程)'}  "
+          f"cuda_available={has_cuda}  n_gpu={n_gpu}  cpu={cpu_n}  workers={args.workers}  "
+          f"mps_available={has_mps}", flush=True)
 
     log_path = out / "selfplay.log"
     log_f = open(log_path, "a", encoding="utf-8")
@@ -436,14 +545,20 @@ def main(argv=None) -> int:
     log(f"[设置] 步数目标 {args.steps} 步（起始 {args.step_offset}）  batch={args.batch}  保险时间上限={args.minutes or '不限'}min  "
         f"人数 {args.tmin}-{args.tmax}  self_prob={args.self_prob}  eps={args.eps}  temp={args.temp}  "
         f"lr={args.lr}  bc_coef={args.bc_coef}  bc样本={trainer.bc_n}  ckpt_every={args.ckpt_every}步  "
-        f"公平盲模式=ON")
+        f"workers={args.workers}  盲模式=ON")
+    if args.workers > 0:
+        log(f"[流水线] 采样卡={sample_device}（集中批量推理：最大 batch={args.infer_batch}，攒批 {args.infer_timeout_ms}ms）  "
+            f"训练卡={device}  对局队列上限={args.queue_size}  权重每 {args.sync_every} 步同步")
 
     uploader = Uploader(out, args.upload_branch)
     progress = {
         "status": "running", "device": device, "torch": torch.__version__, "params": n_params,
         "cfg": trainer.cfg, "init": args.init, "blind": True, "steps_target": args.steps, "steps": int(args.step_offset or 0),
         "batch": args.batch, "minutes_budget": args.minutes or None,
-        "teams": f"{args.tmin}-{args.tmax}", "self_prob": args.self_prob,
+        "teams": f"{args.tmin}-{args.tmax}", "self_prob": args.self_prob, "workers": args.workers,
+        "sample_device": sample_device if args.workers else device,
+        "infer_batch": args.infer_batch, "infer_timeout_ms": args.infer_timeout_ms,
+        "queue_size": args.queue_size,
         "lr": args.lr, "bc_coef": args.bc_coef, "ckpt_every": args.ckpt_every,
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "games": 0, "decisions": 0, "timeouts": 0, "elapsed_sec": 0.0, "games_per_min": 0.0,
@@ -462,6 +577,21 @@ def main(argv=None) -> int:
     loss_ema = None
     best_score = -1.0
     last_eval = None
+    stats = None
+
+    def infer_stats() -> dict | None:
+        if stats is None:
+            return None
+        b = float(stats[0]); reqs = float(stats[1]); cands = float(stats[2])
+        ms = float(stats[3]); rel = float(stats[4]); maxb = float(stats[5])
+        return {
+            "batches": int(b), "requests": int(reqs), "candidates": int(cands),
+            "avg_batch": round(reqs / b, 2) if b > 0 else 0.0,
+            "max_batch": int(maxb),
+            "avg_candidates_per_req": round(cands / reqs, 1) if reqs > 0 else 0.0,
+            "avg_batch_ms": round(ms / b, 3) if b > 0 else 0.0,
+            "reloads": int(rel),
+        }
 
     def eval_and_save(tag: str, eval_seed: int):
         nonlocal last_eval, best_score
@@ -494,6 +624,7 @@ def main(argv=None) -> int:
             "loss": round(loss_ema, 4) if loss_ema is not None else None,
             "eval": ({k: round(v, 4) for k, v in last_eval.items()} if last_eval else None),
             "best_score": round(best_score, 4) if best_score >= 0 else None,
+            "infer": infer_stats(),
             "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         })
         ckpt_path = out / "ckpts" / f"ckpt_step_{steps:06d}.pt"
@@ -516,41 +647,131 @@ def main(argv=None) -> int:
             return False
         return True
 
-    while budget_left():
-        gi += 1
-        records, n_learner, learner_won, timeout = trainer.selfplay_game(rng, seed=args.seed * 1000003 + gi)
-        if timeout:
-            n_timeouts += 1
-        if not records:
-            continue
-        total_dec += len(records)
-        win_g += 1
-        win_w += 1 if learner_won else 0
+    # ---- 双卡流水线：采样卡上一个集中批量推理服务 + N 个 CPU 采样 worker；训练卡上主进程更新 ----
+    procs, q, ver, stop_ev, wpath = [], None, None, None, None
+    req_q, reply_qs, server_proc = None, [], None
+    if args.workers and args.workers > 0:
+        ctx = mp.get_context("spawn")
+        q = ctx.Queue(maxsize=max(1, int(args.queue_size)))
+        req_q = ctx.Queue()                     # 请求：worker → 采样卡推理服务
+        reply_qs = [ctx.Queue() for _ in range(args.workers)]  # 每 worker 一条独立回复队列
+        ver = ctx.Value("i", 1)
+        stop_ev = ctx.Event()
+        stats = ctx.Array("d", [0.0] * 6, lock=False)
+        wpath = str(out / "weights_sync.pt")
+        # 先写一份初始权重，采样卡上的服务进程启动后会先加载它，再等 worker 请求
+        torch.save({k: v.detach().cpu().float() for k, v in trainer.model.state_dict().items()}, wpath)
+        server_proc = ctx.Process(
+            target=batch_infer_server_main,
+            args=(trainer.cfg, sample_device, req_q, reply_qs, ver, wpath, stop_ev,
+                  int(args.infer_batch), float(args.infer_timeout_ms), stats, 200),
+            daemon=True)
+        server_proc.start()
+        wargs = argparse.Namespace(**vars(args))
+        for w in range(args.workers):
+            proc = ctx.Process(
+                target=_worker_main,
+                args=(w, wargs, q, req_q, reply_qs[w], stop_ev),
+                daemon=True)
+            proc.start()
+            procs.append(proc)
+        time.sleep(0.2)
+        if server_proc.exitcode is not None:
+            stop_ev.set()
+            for p in procs:
+                p.terminate()
+            raise SystemExit(f"采样卡批量推理服务启动失败（exitcode={server_proc.exitcode}）")
+        log(f"[并行] {args.workers} 个 CPU 采样 worker + 采样卡 {sample_device} 上的集中批量推理服务"
+            f"（最大 batch={args.infer_batch}，攒批 {args.infer_timeout_ms}ms）+ 训练进程在 {device}")
 
-        # 这一步的训练样本 = 本局决策 + 从旧局回放池抽 --replay-sample 条，打乱后按 --batch 拆成若干步
-        batch_recs = list(records)
-        older = [r for g in replay for r in g]
-        if older and args.replay_sample > 0:
-            k = min(args.replay_sample, len(older))
-            batch_recs += rng.sample(older, k)
-        replay.append(records)
-        rng.shuffle(batch_recs)
+    last_sync = steps
+    try:
+        while budget_left():
+            if q is not None:
+                item = None
+                while budget_left():
+                    try:
+                        item = q.get(timeout=5.0)
+                        break
+                    except queue_mod.Empty:
+                        if all(not p.is_alive() for p in procs):
+                            log("[并行] 所有采样进程已退出")
+                            break
+                        if server_proc is not None and not server_proc.is_alive():
+                            log(f"[并行] 采样卡推理服务意外退出（exitcode={server_proc.exitcode}）")
+                            break
+                if item is None:
+                    break
+                records, n_learner, learner_won, timeout = item
+                gi += 1
+            else:
+                gi += 1
+                records, n_learner, learner_won, timeout = trainer.selfplay_game(rng, seed=args.seed * 1000003 + gi)
+            if timeout:
+                n_timeouts += 1
+            if not records:
+                continue
+            total_dec += len(records)
+            win_g += 1
+            win_w += 1 if learner_won else 0
 
-        for off in range(0, len(batch_recs), max(1, args.batch)):
-            if not budget_left():
-                break
-            st = trainer.update(batch_recs[off:off + args.batch])
-            steps += 1
-            if not st.get("skipped"):
-                loss_ema = st["loss"] if loss_ema is None else 0.98 * loss_ema + 0.02 * st["loss"]
-            if args.log_every and steps % args.log_every == 0:
-                el = time.time() - t0
-                log(f"[step {steps}/{args.steps}] {steps / max(el / 60.0, 1e-9):.1f} 步/min  已打 {gi} 局  "
-                    f"决策/局≈{total_dec / max(1, gi):.1f}  超时={n_timeouts}  loss={loss_ema}  已用 {el / 60:.1f}min")
-            if args.eval_every and steps % args.eval_every == 0:
-                eval_and_save(f"{steps} 步后", args.seed + 1000 + steps)
-            if args.ckpt_every and steps % args.ckpt_every == 0:
-                save_ckpt()
+            # 这一步的训练样本 = 本局决策 + 从旧局回放池抽 --replay-sample 条，打乱后按 --batch 拆成若干步
+            batch_recs = list(records)
+            older = [r for g in replay for r in g]
+            if older and args.replay_sample > 0:
+                k = min(args.replay_sample, len(older))
+                batch_recs += rng.sample(older, k)
+            replay.append(records)
+            rng.shuffle(batch_recs)
+
+            for off in range(0, len(batch_recs), max(1, args.batch)):
+                if not budget_left():
+                    break
+                st = trainer.update(batch_recs[off:off + args.batch])
+                steps += 1
+                if not st.get("skipped"):
+                    loss_ema = st["loss"] if loss_ema is None else 0.98 * loss_ema + 0.02 * st["loss"]
+                if args.log_every and steps % args.log_every == 0:
+                    el = time.time() - t0
+                    ist = infer_stats()
+                    extra = (f"  采样卡批均={ist['avg_batch']:.1f} 最大={ist['max_batch']} "
+                             f"前向均={ist['avg_batch_ms']:.2f}ms") if ist else ""
+                    log(f"[step {steps}/{args.steps}] {steps / max(el / 60.0, 1e-9):.1f} 步/min  已打 {gi} 局  "
+                        f"决策/局≈{total_dec / max(1, gi):.1f}  超时={n_timeouts}  loss={loss_ema}  "
+                        f"已用 {el / 60:.1f}min{extra}")
+                if args.eval_every and steps % args.eval_every == 0:
+                    eval_and_save(f"{steps} 步后", args.seed + 1000 + steps)
+                if args.ckpt_every and steps % args.ckpt_every == 0:
+                    save_ckpt()
+
+                if procs and args.sync_every and steps - last_sync >= args.sync_every:
+                    tmp = wpath + ".tmp"
+                    torch.save({k: v.detach().cpu().float() for k, v in trainer.model.state_dict().items()}, tmp)
+                    os.replace(tmp, wpath)
+                    ver.value += 1
+                    last_sync = steps
+    finally:
+        if procs or server_proc is not None:
+            if stop_ev is not None:
+                stop_ev.set()
+            for proc in procs:
+                proc.join(timeout=20)
+            for proc in procs:
+                if proc.is_alive():
+                    proc.terminate()
+            # worker 都退出后再告诉采样卡推理服务收尾，避免还有等待回复的 worker 挂死
+            if req_q is not None:
+                try:
+                    req_q.put(None, timeout=3.0)
+                except Exception:  # noqa: BLE001
+                    try:
+                        req_q.put_nowait(None)
+                    except Exception:  # noqa: BLE001
+                        pass
+            if server_proc is not None:
+                server_proc.join(timeout=10)
+                if server_proc.is_alive():
+                    server_proc.terminate()
 
     # ---- 收尾 ----
     el = time.time() - t0

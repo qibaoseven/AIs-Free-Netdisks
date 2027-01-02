@@ -17,6 +17,17 @@ from .models import Card, Effect, Shield, Team
 from .ui import BaseUI, SilentUI
 
 PHASE_PLAYER = "player"
+
+try:
+    import fastbuild as _fb_eng
+    _fc_eng = _fb_eng.load()
+except Exception:
+    _fc_eng = None
+if _fc_eng is not None and hasattr(_fc_eng, "list_contains"):
+    _contains = _fc_eng.list_contains
+else:
+    def _contains(seq, obj):
+        return obj in seq
 PHASE_END = "end"
 
 # 「黄金裔」：昔涟被动的额外碎片判定（全部黄金裔 + 记忆主；含昔涟自己）
@@ -398,7 +409,7 @@ class Game:
     def _discard_cards(self, team: Team, cards: list[Card], to: str = "discard") -> None:
         removed = []
         for c in cards:
-            if c in team.hand:
+            if _contains(team.hand, c):
                 team.hand.remove(c)
                 removed.append(c)
         if not removed:
@@ -827,7 +838,7 @@ class Game:
 
         死者阵亡时手牌通常已清空，可拿的「遗牌」= 仍在其手里的牌 + 本次致死被弃进弃牌堆的牌。
         """
-        pool = list(dead.hand) + [c for c in (removed_cards or []) if c in self.discard_pile]
+        pool = list(dead.hand) + [c for c in (removed_cards or []) if _contains(self.discard_pile, c)]
         if not pool:
             return
         k = len(pool) // 5
@@ -1253,7 +1264,7 @@ class Game:
     def trigger_passives(self, team: Team, trigger: str, args: list[int] | None = None,
                          inputs_extra: dict[str, int] | None = None) -> None:
         for c in list(team.hand):
-            if c not in team.hand:
+            if not _contains(team.hand, c):
                 continue
             kit = self.assets.kit(c.key)
             for p in kit.get("passives", []):
@@ -1272,7 +1283,7 @@ class Game:
             if t is cur_team or not t.alive:
                 continue
             for c in list(t.hand):
-                if c not in t.hand:
+                if not _contains(t.hand, c):
                     continue
                 kit = self.assets.kit(c.key)
                 for p in kit.get("passives", []):
@@ -1994,3 +2005,196 @@ class Game:
         if effs:
             lines.append("    效果: " + " | ".join(effs))
         return lines
+
+
+# ---------------------------------------------------------------------------
+# C 加速：Game 里的高频方法全部换成 _fastclone 的 C 方法描述符（_fastclone.c）
+# 描述符直接挂在类上（无 Python 包装层），调用即进 C；原 Python 版保留为 *_py 供对拍/回退
+# ---------------------------------------------------------------------------
+try:
+    import fastbuild as _fb
+    _fc_game = _fb.load()
+except Exception:
+    _fc_game = None
+if _fc_game is not None and hasattr(_fc_game, "gm_energy_cap"):
+    _fc_game.set_isa(isa.SELF, isa.AEM, isa.ALL)
+    if hasattr(_fc_game, "set_effect_type"):
+        _fc_game.set_effect_type(Effect)
+    if not issubclass(Game, _fc_game.GameMixin):
+        Game.__bases__ = (_fc_game.GameMixin,)
+    _energy_cap_py = Game.energy_cap
+    _energy_mode_py = Game.energy_mode
+    _ult_ready_py = Game.ult_ready
+    _so_py = Game.skill_options
+    _bo_py = Game.basic_option
+    _ro_py = Game.recast_options
+    _trig_py = Game.trigger_passives
+    _tos_py = Game._trigger_other_turn_start
+    _ae_py = Game.alive_enemies
+    _tbt_py = Game.team_by_tid
+    _ts_py = Game.taunt_source
+    _rm_py = Game.resolve_mask
+    Game.energy_cap = _fc_game.gm_energy_cap
+    Game.energy_mode = _fc_game.gm_energy_mode
+    Game.ult_ready = _fc_game.gm_ult_ready
+    Game.skill_options = _fc_game.gm_skill_options
+    Game.basic_option = _fc_game.gm_basic_option
+    Game.recast_options = _fc_game.gm_recast_options
+    Game.trigger_passives = _fc_game.gm_trigger_passives
+    Game._trigger_other_turn_start = _fc_game.gm__trigger_other_turn_start
+    Game.alive_enemies = _fc_game.gm_alive_enemies
+    Game.team_by_tid = _fc_game.gm_team_by_tid
+    Game.taunt_source = _fc_game.gm_taunt_source
+    Game.resolve_mask = _fc_game.gm_resolve_mask
+    _otgc_py = Game.on_team_gain_cards
+    Game.on_team_gain_cards = _fc_game.gm_on_team_gain_cards
+
+    # ---- 第九部分：引擎热点（抽牌/弃牌/光环/伤害结算/apply_packet）----
+    _apply_packet_py = Game.apply_packet
+    _draw_cards_py = Game.draw_cards
+    _ensure_deck_py = Game._ensure_deck
+    _discard_cards_py = Game._discard_cards
+    _random_discard_py = Game._random_discard
+    _otlc_py = Game.on_team_lose_cards
+    _apply_aura_py = Game.apply_aura
+    _absorb_shield_py = Game._absorb_shield
+    _damage_bonus_pct_py = Game.damage_bonus_pct
+    Game.apply_packet = _fc_game.gm_apply_packet
+    Game.draw_cards = _fc_game.gm_draw_cards
+    Game._ensure_deck = _fc_game.gm__ensure_deck
+    Game._discard_cards = _fc_game.gm__discard_cards
+    Game._random_discard = _fc_game.gm__random_discard
+    Game.on_team_lose_cards = _fc_game.gm_on_team_lose_cards
+    Game.apply_aura = _fc_game.gm_apply_aura
+    Game._absorb_shield = _fc_game.gm__absorb_shield
+    Game.damage_bonus_pct = _fc_game.gm_damage_bonus_pct
+    _add_effect_py = Game.add_effect
+    _hit_check_py = Game.hit_check
+    Game.add_effect = _fc_game.gm_add_effect
+    Game.hit_check = _fc_game.gm_hit_check
+
+    # ---- run_impl 与 CastContext host 方法的 C 版 ----
+    _fc_game.set_runtime(CastContext, VM, VMError, isa.INPUTS)
+    _fc_game.set_trm(isa.TRM_IMM, isa.TRM_FPTR)
+    _run_impl_py = Game.run_impl
+    Game.run_impl = _fc_game.gm_run_impl
+    if not issubclass(CastContext, _fc_game.CtxMixin):
+        CastContext.__bases__ = (_fc_game.CtxMixin,)
+    _ctx_init_py = CastContext.__init__
+    CastContext.__init__ = _fc_game.cx_init
+    _ctx_atk_py = CastContext.atk
+    _ctx_draw_py = CastContext.draw
+    _ctx_trm_py = CastContext.trm
+    _ctx_eff_crt_py = CastContext.eff_crt
+    _ctx_eff_get_py = CastContext.eff_get
+    _ctx_eff_clr_py = CastContext.eff_clr
+    _ctx_on_ret_py = CastContext.on_ret
+    _new_card_py = Game._new_card
+    Game._new_card = _fc_game.gm_new_card
+    CastContext.atk = _fc_game.cx_atk
+    CastContext.draw = _fc_game.cx_draw
+    CastContext.trm = _fc_game.cx_trm
+    CastContext.eff_crt = _fc_game.cx_eff_crt
+    CastContext.eff_get = _fc_game.cx_eff_get
+    CastContext.eff_clr = _fc_game.cx_eff_clr
+    CastContext.on_ret = _fc_game.cx_on_ret
+
+    # ---- 第十一部分：Game 调度层（回合/行动/死亡/目标选择/参数解析/主循环）----
+    _say_py = Game.say
+    _team_label_py = Game.team_label
+    _card_has_passive_py = Game._card_has_passive
+    _req_ok_py = Game._req_ok
+    _card_by_uid_py = Game._card_by_uid
+    _choose_from_hand_py = Game._choose_from_hand
+    _choose_enemy_targets_py = Game.choose_enemy_targets
+    _choose_any_targets_py = Game.choose_any_targets
+    _alloc_total_py = Game._alloc_total
+    _resolve_args_py = Game._resolve_args
+    _consume_effect_py = Game._consume_effect
+    _gain_strange_energy_py = Game.gain_strange_energy
+    _use_strange_energy_py = Game._use_strange_energy
+    _gamble_times_py = Game._gamble_times
+    _deck_weight_py = Game.deck_weight
+    _gain_energy_py = Game._gain_energy
+    _current_round_py = Game.current_round
+    _handle_death_py = Game._handle_death
+    _gilgamesh_on_death_py = Game._gilgamesh_on_death
+    _try_bailu_revive_py = Game._try_bailu_revive
+    _check_game_over_py = Game._check_game_over
+    _mutate_hand_py = Game._mutate_hand
+    _grant_extra_turn_py = Game.grant_extra_turn
+    _save_turn_state_py = Game._save_turn_state
+    _restore_turn_state_py = Game._restore_turn_state
+    _begin_nested_extra_turn_py = Game._begin_nested_extra_turn
+    _end_nested_extra_turn_py = Game._end_nested_extra_turn
+    _run_nested_extra_turn_py = Game._run_nested_extra_turn
+    _finish_nested_extra_turn_py = Game.finish_nested_extra_turn
+    _form_tier_py = Game._form_tier
+    _tick_turn_start_effects_py = Game._tick_turn_start_effects
+    _auto_skills_py = Game._auto_skills
+    _clear_effects_on_py = Game.clear_effects_on
+    _do_basic_py = Game.do_basic
+    _do_skill_py = Game.do_skill
+    _do_ult_py = Game.do_ult
+    _end_turn_py = Game.end_turn
+    _advance_time_py = Game._advance_time
+    _expire_av_effect_py = Game._expire_av_effect
+    _next_actor_py = Game._next_actor
+    _play_py = Game.play
+    _take_turn_py = Game.take_turn
+    _after_turn_py = Game._after_turn
+    Game.say = _fc_game.gm_say
+    Game.team_label = _fc_game.gm_team_label
+    Game._card_has_passive = _fc_game.gm__card_has_passive
+    Game._req_ok = _fc_game.gm__req_ok
+    Game._card_by_uid = _fc_game.gm__card_by_uid
+    Game._choose_from_hand = _fc_game.gm__choose_from_hand
+    Game.choose_enemy_targets = _fc_game.gm_choose_enemy_targets
+    Game.choose_any_targets = _fc_game.gm_choose_any_targets
+    Game._alloc_total = _fc_game.gm__alloc_total
+    Game._resolve_args = _fc_game.gm__resolve_args
+    Game._consume_effect = _fc_game.gm__consume_effect
+    Game.gain_strange_energy = _fc_game.gm_gain_strange_energy
+    Game._use_strange_energy = _fc_game.gm__use_strange_energy
+    Game._gamble_times = _fc_game.gm__gamble_times
+    Game.deck_weight = _fc_game.gm_deck_weight
+    Game._gain_energy = _fc_game.gm__gain_energy
+    Game.current_round = _fc_game.gm_current_round
+    Game._handle_death = _fc_game.gm__handle_death
+    Game._gilgamesh_on_death = _fc_game.gm__gilgamesh_on_death
+    Game._try_bailu_revive = _fc_game.gm__try_bailu_revive
+    Game._check_game_over = _fc_game.gm__check_game_over
+    Game._mutate_hand = _fc_game.gm__mutate_hand
+    Game.grant_extra_turn = _fc_game.gm_grant_extra_turn
+    Game._save_turn_state = _fc_game.gm__save_turn_state
+    Game._restore_turn_state = _fc_game.gm__restore_turn_state
+    Game._begin_nested_extra_turn = _fc_game.gm__begin_nested_extra_turn
+    Game._end_nested_extra_turn = _fc_game.gm__end_nested_extra_turn
+    Game._run_nested_extra_turn = _fc_game.gm__run_nested_extra_turn
+    Game.finish_nested_extra_turn = _fc_game.gm_finish_nested_extra_turn
+    Game._form_tier = _fc_game.gm__form_tier
+    Game._tick_turn_start_effects = _fc_game.gm__tick_turn_start_effects
+    Game._auto_skills = _fc_game.gm__auto_skills
+    Game.clear_effects_on = _fc_game.gm_clear_effects_on
+    Game.do_basic = _fc_game.gm_do_basic
+    Game.do_skill = _fc_game.gm_do_skill
+    Game.do_ult = _fc_game.gm_do_ult
+    Game.end_turn = _fc_game.gm_end_turn
+    Game._advance_time = _fc_game.gm__advance_time
+    Game._expire_av_effect = _fc_game.gm__expire_av_effect
+    Game._next_actor = _fc_game.gm__next_actor
+    Game.play = _fc_game.gm_play
+    Game.take_turn = _fc_game.gm_take_turn
+    Game._after_turn = _fc_game.gm__after_turn
+
+    # ---- 第十二部分：run_instant / status_lines / _scale_digits ----
+    _run_instant_py = Game.run_instant
+    Game.run_instant = _fc_game.gm_run_instant
+    _status_lines_py = Game.status_lines
+    Game.status_lines = _fc_game.gm_status_lines
+    _scale_digits_py = Game._scale_digits
+    Game._scale_digits = staticmethod(_fc_game.scale_digits_static)
+
+    # ---- 第十三部分：Game.__init__ ----
+    _game_init_py = Game.__init__
+    Game.__init__ = _fc_game.gm_game_init

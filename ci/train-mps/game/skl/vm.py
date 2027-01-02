@@ -21,6 +21,18 @@ class VMError(SklError):
     """运行期错误（非法指令、越界、步数超限、除零等）。"""
 
 
+try:                      # C 加速解释循环（_fastclone.c → fastbuild.load()）；不可用则用下面的纯 Python 版
+    import fastbuild as _fastbuild
+    _FC = _fastbuild.load()
+except Exception:         # pragma: no cover
+    _FC = None
+if _FC is not None:
+    _FC.set_vm_error(VMError)
+    _fc_reset_scratch = _FC.reset_scratch if hasattr(_FC, "reset_scratch") else None
+else:
+    _fc_reset_scratch = None
+
+
 # ---------------------------------------------------------------------------
 # 结果张量：引擎从中读取实际发生的操作（调试 / 单元测试用）
 # ---------------------------------------------------------------------------
@@ -93,6 +105,9 @@ class VM:
 
     # ------------------------------------------------------------------
     def reset_scratch(self) -> None:
+        if _fc_reset_scratch is not None:
+            _fc_reset_scratch(self.mem)
+            return
         for a in range(isa.MEM_SCRATCH_START, isa.MEM_SCRATCH_END):
             self.mem[a] = 0
 
@@ -103,6 +118,9 @@ class VM:
         if clear_scratch:
             self.reset_scratch()
         self.host.mem = self.mem
+        if _FC is not None and self.trace is None:
+            _FC.vm_run(code, self.mem, self.host, int(self.step_limit), int(entry), self.rng)
+            return
         mem = self.mem
         n_code = len(code)
         pc = entry

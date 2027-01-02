@@ -35,20 +35,21 @@ def default_nn_path() -> str:
     raise FileNotFoundError("没有找到训练好的神经网络模型，请先运行：python3 -m ai.ladder")
 
 
-def load_nn(path: str | None = None):
-    """加载并缓存 (model, spec)。"""
+def load_nn(path: str | None = None, device: str = "cpu"):
+    """加载并缓存 (model, spec)；device 可传 cpu/cuda:0/mps/...。"""
     from .features import FeatureSpec
     from .model import load_model
 
     p = path or default_nn_path()
-    if p not in _MODEL_CACHE:
-        model, meta = load_model(p)
+    key = (p, str(device))
+    if key not in _MODEL_CACHE:
+        model, meta = load_model(p, device=device)
         n_teams = int(getattr(model, "n_teams", 6) or 6)
-        _MODEL_CACHE[p] = (model, FeatureSpec(get_assets(), max_teams=n_teams, blind=True))  # 普通 AI 也只看得见公开信息
-    return _MODEL_CACHE[p]
+        _MODEL_CACHE[key] = (model, FeatureSpec(get_assets(), max_teams=n_teams, blind=True))  # 普通 AI 也只看得见公开信息
+    return _MODEL_CACHE[key]
 
 
-def make_agent_from_spec(spec_str: str, seed: int | None = None):
+def make_agent_from_spec(spec_str: str, seed: int | None = None, device: str = "cpu"):
     s = (spec_str or "").strip()
     if s in AGENTS:
         return make_agent(s, seed)
@@ -60,7 +61,7 @@ def make_agent_from_spec(spec_str: str, seed: int | None = None):
             path = s.split(":", 1)[1].strip() or None
         elif "=" in s:
             path = s.split("=", 1)[1].strip() or None
-        model, spec = load_nn(path)
+        model, spec = load_nn(path, device=device)
         ag = NNAgent(model, spec, seed=seed)
         ag.name = "nn"
         return ag
@@ -83,7 +84,7 @@ def make_agent_from_spec(spec_str: str, seed: int | None = None):
         # 纯神经网络（BC 行为克隆版，弱小，留作对照）
         from .nn_agent import NNAgent
         ckpt = AI_ROOT / "checkpoints" / "poverty_v2.pt"
-        model, spec = load_nn(str(ckpt) if ckpt.exists() else None)
+        model, spec = load_nn(str(ckpt) if ckpt.exists() else None, device=device)
         ag = NNAgent(model, spec, seed=seed)
         ag.name = "穷NN"
         return ag

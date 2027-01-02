@@ -22,6 +22,7 @@ def main():
     ap.add_argument("--games", type=int, default=500)
     ap.add_argument("--seed", type=int, default=777000)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--device", default="cpu", help="神经网络放到哪个设备：cpu/cuda:0/cuda:1/mps")
     args = ap.parse_args()
     spec = FeatureSpec(get_assets())
     result = {"games_per_stage": args.games, "models": {}}
@@ -30,7 +31,7 @@ def main():
         if not Path(path).exists():
             print(f"跳过不存在：{path}")
             continue
-        model, meta = load_model(path)
+        model, meta = load_model(path, device=args.device)
         row = {}
         t0 = time.time()
         print(f"\n=== {name}（{path}，参数 {model.n_params():,}，meta={meta}） ===")

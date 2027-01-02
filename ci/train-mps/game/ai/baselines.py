@@ -84,6 +84,19 @@ def static_score(game: Game, team, act: Action) -> float:
     return s
 
 
+# ---------------------------------------------------------------------------
+# C 加速：static_score 换成 C 实现（_fastclone.c），不可用则保留 Python 版
+# ---------------------------------------------------------------------------
+_static_score_py = static_score
+try:
+    import fastbuild as _fb_base
+    _FC_B = _fb_base.load()
+except Exception:
+    _FC_B = None
+if _FC_B is not None and hasattr(_FC_B, "static_score"):
+    static_score = _FC_B.static_score
+
+
 def prune(game: Game, team, actions: list[Action], k: int) -> list[Action]:
     """静态评分剪枝。S-1「赌命」后同一动作有多个 use_energy 变体：
     先按基础动作（kind/card/skill/targets/args）分组，各组按静态评分排序后轮转取，
@@ -212,3 +225,12 @@ def make_agent(name: str, seed: int | None = None) -> BaseAgent:
     if name not in AGENTS:
         raise KeyError(f"unknown agent {name!r}; choose from {list(AGENTS)}")
     return AGENTS[name](seed=seed)
+
+if _FC_B is not None and hasattr(_FC_B, "greedy_pick"):
+    _greedy_pick_c = _FC_B.greedy_pick
+    _greedy_choose_py = GreedyAI.choose
+
+    def _greedy_choose(self, game, team, actions, acted, _f=_greedy_pick_c):
+        return _f(game, team, actions, acted, self.rng, self.skip)
+
+    GreedyAI.choose = _greedy_choose

@@ -159,13 +159,14 @@ class ActionScorerV2(nn.Module):
         torch.save({"cfg": dict(self.cfg, arch=2), "state_dict": self.state_dict(), "meta": meta or {}}, path)
 
 
-def load_model(path: str) -> tuple[nn.Module, dict]:
-    """按 checkpoint 的 cfg.arch 自动选择 v1 / v2 模型类。"""
+def load_model(path: str, device: str | torch.device = "cpu") -> tuple[nn.Module, dict]:
+    """按 checkpoint 的 cfg.arch 自动选择 v1 / v2 模型类，并放到指定设备（cpu/cuda:0/...）。"""
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
     cfg = dict(ckpt["cfg"])
     arch = cfg.pop("arch", 1)
     cls = ActionScorerV2 if str(arch) in ("2", "v2") else ActionScorer
     model = cls(**cfg)
     model.load_state_dict(ckpt["state_dict"])
+    model.to(device)
     model.eval()
     return model, ckpt.get("meta", {})
