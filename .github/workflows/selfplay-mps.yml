@@ -14,6 +14,15 @@ on:
       ckpt_every:
         description: '每多少步存 ckpt 并上传'
         default: '500'
+      init_ckpt:
+        description: '续训用的 ckpt（仓库内 raw 路径，分支/文件）；留空则从零随机初始化'
+        default: 'ci-output-selfplay-v2/ckpts/ckpt_step_005000.pt'
+      step_offset:
+        description: '续训：这个 ckpt 已经训过的步数（从头训练填 0）'
+        default: '5000'
+      lr:
+        description: '学习率'
+        default: '1e-4'
   push:
     paths:
       - 'ci/trigger-selfplay.txt'
@@ -50,7 +59,18 @@ jobs:
           python -m pip install --quiet numpy torch
           python -c "import numpy, torch; print('numpy', numpy.__version__, 'torch', torch.__version__, 'mps_built', torch.backends.mps.is_built(), 'mps_available', torch.backends.mps.is_available())"
 
-      - name: Self-play training on MPS (from scratch, 10000 steps, blind/fair)
+      - name: Fetch resume ckpt (if any)
+        run: |
+          set -e
+          INIT_CKPT="${{ github.event.inputs.init_ckpt || 'ci-output-selfplay-v2/ckpts/ckpt_step_005000.pt' }}"
+          if [ -n "$INIT_CKPT" ]; then
+            mkdir -p "$RUNNER_TEMP/init"
+            curl -fL --retry 3 -o "$RUNNER_TEMP/init.pt" \
+              "https://raw.githubusercontent.com/${{ github.repository }}/${INIT_CKPT}"
+            ls -la "$RUNNER_TEMP/init.pt"
+          fi
+
+      - name: Self-play training on MPS (blind/fair, steps-based, 10000 total)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,11 +81,16 @@ jobs:
           STEPS="${{ github.event.inputs.steps || '10000' }}"
           BATCH="${{ github.event.inputs.batch || '64' }}"
           EVERY="${{ github.event.inputs.ckpt_every || '500' }}"
+          OFFSET="${{ github.event.inputs.step_offset || '5000' }}"
+          LR="${{ github.event.inputs.lr || '1e-4' }}"
+          INIT_CKPT="${{ github.event.inputs.init_ckpt || 'ci-output-selfplay-v2/ckpts/ckpt_step_005000.pt' }}"
+          if [ -n "$INIT_CKPT" ]; then INIT_ARG="$RUNNER_TEMP/init.pt"; else INIT_ARG="fresh"; OFFSET=0; fi
           OUT="$RUNNER_TEMP/selfplay-out"
           LOG="$RUNNER_TEMP/selfplay-run.log"
           set +e
           python -u ci/train-mps/selfplay_mps.py \
-            --init fresh \
+            --init "$INIT_ARG" \
+            --step-offset "$OFFSET" \
             --out "$OUT" \
             --steps "$STEPS" \
             --batch "$BATCH" \
@@ -73,7 +98,7 @@ jobs:
             --teams 2-4 \
             --self-prob 1.0 \
             --eps 0.05 --temp 1.0 \
-            --lr 3e-4 --bc-coef 0 \
+            --lr "$LR" --bc-coef 0 \
             --update-chunk 32 --replay-games 40 --replay-sample 64 \
             --eval-every 1000 --eval-games 4 --eval-opponents strong,greedy \
             --ckpt-every "$EVERY" --log-every 100 \

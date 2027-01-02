@@ -236,10 +236,14 @@ class SelfPlayTrainer:
         n, k = b["mask"].shape
         e = emb[:, None, :].expand(n, k, -1).reshape(n * k, -1)
         scores = self.model.score(e, b["act"].reshape(n * k, -1), b["char"].reshape(n * k)).reshape(n, k)
+        # 数值防爆：logits 截断到 ±30、chosen 的 log 概率下界 -20、value logit 截断到 ±15。
+        # （不加的话无 BC 锚定时 logp 会一路发散到 -1e6，loss 变成 ±几十万，最后把 MPS 跑挂）
+        scores = torch.nan_to_num(scores, nan=0.0, posinf=30.0, neginf=-30.0).clamp(-30.0, 30.0)
         valid = b["mask"] > 0.5
         scores = scores.masked_fill(~valid, -1e9)
         logp = F.log_softmax(scores, dim=1)
-        chosen_lp = logp.gather(1, b["chosen"][:, None])[:, 0]
+        chosen_lp = logp.gather(1, b["chosen"][:, None])[:, 0].clamp(min=-20.0)
+        v = torch.nan_to_num(v, nan=0.0, posinf=15.0, neginf=-15.0).clamp(-15.0, 15.0)
         # 价值头是 logit（BC 用 BCEWithLogits 训的，数值在 ±40 量级）→ 基线取 sigmoid(v) 胜率
         p_win = torch.sigmoid(v)
         adv = (b["ret"] - p_win).detach()
@@ -307,11 +311,18 @@ class SelfPlayTrainer:
             (self.args.bc_coef * l_bc).backward()
             acc["loss"] += float(l_bc.detach()) * self.args.bc_coef
             del l_bc
-        torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.args.grad_clip)
+        gnorm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.args.grad_clip)
+        gn = float(gnorm)
+        if not (gn == gn) or gn in (float("inf"), float("-inf")):
+            # 出现 NaN/Inf 梯度：丢弃这一步，不更新参数，防止把权重烧坏
+            self.opt.zero_grad(set_to_none=True)
+            self._mps_free()
+            return {"loss": acc["loss"], "pi": acc["pi"], "v": acc["v"], "ent": acc["ent"],
+                    "bc_ce": ce, "bc_acc": bacc, "n": n_total, "skipped": True}
         self.opt.step()
         self._mps_free()
         return {"loss": acc["loss"], "pi": acc["pi"], "v": acc["v"], "ent": acc["ent"],
-                "bc_ce": ce, "bc_acc": bacc, "n": n_total}
+                "bc_ce": ce, "bc_acc": bacc, "n": n_total, "skipped": False}
 
     # ---------------- 评估：贪心 1v1 打基准 ----------------
     def evaluate(self, seed0: int, games_per_opp: int) -> dict:
@@ -352,6 +363,7 @@ def main(argv=None) -> int:
     ap.add_argument("--bc-data", default=str(HERE / "data"), help="BC 锚定 npz 目录（bc-coef=0 时不用）")
     ap.add_argument("--out", default="selfplay-out")
     ap.add_argument("--steps", type=int, default=10000, help="总共训练多少步（1 步 = 1 次 optimizer.step），到步数就停")
+    ap.add_argument("--step-offset", type=int, default=0, help="续训：已经训练过的步数（从 ckpt 接着数，步数目标仍按总步数算）")
     ap.add_argument("--batch", type=int, default=64, help="每步用多少条决策（超出的局内决策拆成多步）")
     ap.add_argument("--minutes", type=float, default=0.0, help="保险用时间上限（分钟）；0 = 不限时间，只按步数停")
     ap.add_argument("--max-games", type=int, default=0, help="局数上限（0=不限）")
@@ -411,7 +423,7 @@ def main(argv=None) -> int:
     trainer = SelfPlayTrainer(args, device)
     n_params = trainer.model.n_params()
     log(f"[模型] ActionScorerV2 {trainer.cfg}  参数 {n_params:,}  init={args.init}")
-    log(f"[设置] 步数目标 {args.steps} 步  batch={args.batch}  保险时间上限={args.minutes or '不限'}min  "
+    log(f"[设置] 步数目标 {args.steps} 步（起始 {args.step_offset}）  batch={args.batch}  保险时间上限={args.minutes or '不限'}min  "
         f"人数 {args.tmin}-{args.tmax}  self_prob={args.self_prob}  eps={args.eps}  temp={args.temp}  "
         f"lr={args.lr}  bc_coef={args.bc_coef}  bc样本={trainer.bc_n}  ckpt_every={args.ckpt_every}步  "
         f"公平盲模式=ON")
@@ -419,7 +431,7 @@ def main(argv=None) -> int:
     uploader = Uploader(out, args.upload_branch)
     progress = {
         "status": "running", "device": device, "torch": torch.__version__, "params": n_params,
-        "cfg": trainer.cfg, "init": args.init, "blind": True, "steps_target": args.steps, "steps": 0,
+        "cfg": trainer.cfg, "init": args.init, "blind": True, "steps_target": args.steps, "steps": int(args.step_offset or 0),
         "batch": args.batch, "minutes_budget": args.minutes or None,
         "teams": f"{args.tmin}-{args.tmax}", "self_prob": args.self_prob,
         "lr": args.lr, "bc_coef": args.bc_coef, "ckpt_every": args.ckpt_every,
@@ -433,7 +445,7 @@ def main(argv=None) -> int:
     replay: deque[list[dict]] = deque(maxlen=max(1, args.replay_games))
     t0 = time.time()
     gi = 0
-    steps = 0
+    steps = int(args.step_offset or 0)
     total_dec = 0
     n_timeouts = 0
     win_w = win_g = 0
@@ -519,7 +531,8 @@ def main(argv=None) -> int:
                 break
             st = trainer.update(batch_recs[off:off + args.batch])
             steps += 1
-            loss_ema = st["loss"] if loss_ema is None else 0.98 * loss_ema + 0.02 * st["loss"]
+            if not st.get("skipped"):
+                loss_ema = st["loss"] if loss_ema is None else 0.98 * loss_ema + 0.02 * st["loss"]
             if args.log_every and steps % args.log_every == 0:
                 el = time.time() - t0
                 log(f"[step {steps}/{args.steps}] {steps / max(el / 60.0, 1e-9):.1f} 步/min  已打 {gi} 局  "
