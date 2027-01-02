@@ -129,6 +129,7 @@ def supervisor(args):
                 emit(f"[skip] {p['pair']}")
                 continue
             cmd = [sys.executable, str(Path(__file__).resolve()), "--run-one",
+                   "--ckpt-dir", args.ckpt_dir,
                    "--pair", p["pair"], "--chain", p["chain"], "--a", p["a"], "--b", p["b"],
                    "--spec-a", p["spec_a"], "--spec-b", p["spec_b"], "--pair-idx", str(p["idx"]),
                    "--games", str(args.games), "--workers", str(args.workers),
