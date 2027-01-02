@@ -16,7 +16,7 @@
   "init": "/Users/runner/work/_temp/init.pt",
   "blind": true,
   "steps_target": 10000,
-  "steps": 9500,
+  "steps": 10000,
   "batch": 64,
   "minutes_budget": null,
   "teams": "2-4",
@@ -25,18 +25,18 @@
   "bc_coef": 0.0,
   "ckpt_every": 500,
   "started_at": "2027-01-02T11:20:15Z",
-  "games": 2246,
+  "games": 2495,
   "decisions": 37354,
   "timeouts": 0,
-  "elapsed_sec": 2011.9,
+  "elapsed_sec": 2400.1,
   "games_per_min": 66.98,
   "steps_per_min": 283.31,
   "selfplay_winrate": 1.0,
   "loss": 2.1636,
   "eval": {
-    "strong": 0.75,
-    "greedy": 0.75,
-    "score": 0.75
+    "strong": 0.0,
+    "greedy": 1.0,
+    "score": 0.5
   },
   "best_score": 0.75,
   "updated_at": "2027-01-02T11:53:47Z"
