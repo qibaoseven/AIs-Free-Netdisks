@@ -1,5 +1,5 @@
 {
-  "status": "running",
+  "status": "done",
   "device": "mps",
   "torch": "2.16.0",
   "params": 8024706,
@@ -28,9 +28,9 @@
   "games": 2495,
   "decisions": 41347,
   "timeouts": 0,
-  "elapsed_sec": 2418.7,
-  "games_per_min": 62.24,
-  "steps_per_min": 249.44,
+  "elapsed_sec": 2411.7,
+  "games_per_min": 62.07,
+  "steps_per_min": 248.79,
   "selfplay_winrate": 1.0,
   "loss": 2.5947,
   "eval": {
@@ -39,5 +39,6 @@
     "score": 0.5
   },
   "best_score": 0.75,
-  "updated_at": "2027-01-02T12:00:20Z"
+  "updated_at": "2027-01-02T12:00:20Z",
+  "finished_at": "2027-01-02T12:00:36Z"
 }
